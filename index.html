@@ -173,18 +173,65 @@ function toast(msg) {
   document.body.append(t);
   setTimeout(() => t.remove(), 3500);
 }
-let audioCtx = null;
-function beep(freq = 880, dur = 0.18) {
+/* ---------- original game-show sound effects (Web Audio, no files) ---------- */
+let audioCtx = null, master = null;
+let muted = (() => { try { return localStorage.getItem("cj-muted") === "1"; } catch (e) { return false; } })();
+function ac() {
+  if (!audioCtx) {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    master = audioCtx.createGain(); master.gain.value = 0.5; master.connect(audioCtx.destination);
+  }
+  if (audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+/* one note: when (s from now), freq (Hz), dur (s), type, volume */
+function tone(when, freq, dur, type = "triangle", vol = 0.25, dest) {
+  const c = ac(), t = c.currentTime + when;
+  const o = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, t);
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g).connect(dest || master);
+  o.start(t); o.stop(t + dur + 0.05);
+  return o;
+}
+const N = (n) => 440 * Math.pow(2, (n - 69) / 12); // MIDI note -> Hz
+const sfx = {
+  play(fn) { if (muted) return; try { fn(); } catch (e) {} },
+  select() { this.play(() => { [72, 76, 79, 84].forEach((n, i) => tone(i * 0.06, N(n), 0.35, "triangle", 0.22)); tone(0, N(48), 0.5, "sine", 0.18); }); },
+  open() { this.play(() => { tone(0, N(84), 0.12, "sine", 0.2); tone(0.09, N(91), 0.2, "sine", 0.2); }); },
+  buzz() { this.play(() => { for (let i = 0; i < 3; i++) { tone(i * 0.11, N(88), 0.1, "square", 0.12); tone(i * 0.11, N(93), 0.1, "sine", 0.15); } }); },
+  correct() { this.play(() => { [72, 76, 79].forEach((n, i) => tone(i * 0.09, N(n), 0.25, "triangle", 0.28)); [84, 88, 91].forEach((n) => tone(0.27, N(n), 0.7, "triangle", 0.18)); tone(0.27, N(60), 0.7, "sine", 0.2); }); },
+  wrong() { this.play(() => { tone(0, 110, 0.7, "sawtooth", 0.18); tone(0, 116, 0.7, "sawtooth", 0.14); tone(0, 55, 0.7, "square", 0.1); }); },
+  timesUp() { this.play(() => { [76, 72, 67].forEach((n, i) => tone(i * 0.32, N(n), 0.3, "square", 0.12)); }); },
+  mine() { this.play(() => { tone(0, N(79), 0.15, "triangle", 0.25); tone(0.12, N(86), 0.3, "triangle", 0.25); }); },
+};
+/* original "thinking" music: a light, bouncy 16-beat tune played twice (~15 s) */
+let music = null;
+const TUNE = [64, 67, 72, 67, 69, 65, 62, 65, 67, 71, 74, 71, 72, 67, 64, 60, 64, 67, 72, 76, 74, 72, 71, 69, 67, 65, 64, 62, 60, 64, 67, 72];
+const BASS = [48, 53, 55, 48, 48, 53, 55, 48];
+function startMusic(onEnd) {
+  stopMusic();
+  if (muted) return;
   try {
-    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
-    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-    o.type = "square"; o.frequency.value = freq;
-    g.gain.setValueAtTime(0.12, audioCtx.currentTime);
-    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
-    o.connect(g).connect(audioCtx.destination);
-    o.start(); o.stop(audioCtx.currentTime + dur);
+    const c = ac(), bus = c.createGain(); bus.gain.value = 1; bus.connect(master);
+    const beat = 0.24;
+    TUNE.forEach((n, i) => tone(0.05 + i * beat, N(n), beat * 0.9, "triangle", 0.2, bus));
+    BASS.forEach((n, i) => { tone(0.05 + i * beat * 4, N(n), beat * 1.8, "sine", 0.22, bus); tone(0.05 + i * beat * 4 + beat * 2, N(n + 7), beat * 1.6, "sine", 0.14, bus); });
+    const len = TUNE.length * beat + 0.4;
+    const t = setTimeout(() => { music = null; sfx.timesUp(); if (onEnd) onEnd(); }, len * 1000);
+    music = { bus, t };
   } catch (e) {}
 }
+function stopMusic() {
+  if (!music) return;
+  clearTimeout(music.t);
+  try { music.bus.gain.setTargetAtTime(0, ac().currentTime, 0.03); const b = music.bus; setTimeout(() => b.disconnect(), 300); } catch (e) {}
+  music = null;
+}
+function setMuted(m) { muted = m; try { localStorage.setItem("cj-muted", m ? "1" : "0"); } catch (e) {} if (m) stopMusic(); }
+const muteBtn = (cls) => h("button", { class: cls, title: muted ? "Sound is off" : "Sound is on", "aria-label": muted ? "Turn sound on" : "Turn sound off", onclick: () => { setMuted(!muted); lastViewKey = ""; render(); } }, muted ? "🔇 Sound off" : "🔊 Sound on");
 function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
 function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
 function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
@@ -320,8 +367,8 @@ function watchBuzzes(key) {
     S.buzzes = obj(s.val());
     const first = queue()[0];
     if (first && first !== prevFirst) {
-      if (S.role === "host") beep(660, 0.25);
-      else if (first === S.uid) beep(880, 0.25);
+      if (S.role === "host") { stopMusic(); sfx.buzz(); }
+      else if (first === S.uid) sfx.mine();
     }
     softRender();
   });
@@ -409,27 +456,29 @@ function openClue(ci, ri) {
   const b = currentBoard(); const cat = b && b.cats[ci], cl = cat && cat.clues[ri]; if (!cl) return;
   mutate((L) => { L.phase = "clue"; L.clue = { id: ci + "-" + ri, cat: cat.name, value: cl.v, text: cl.q };
     L.answer = null; L.open = false; L.locked = {}; L.winner = null; L.seq += 1; L.seqKey = "s" + L.seq; });
+  sfx.select();
 }
 function clueAnswer() {
   const b = currentBoard(), L = S.live; if (!b || !L.clue) return "";
   const [ci, ri] = L.clue.id.split("-").map(Number);
   return (b.cats[ci] && b.cats[ci].clues[ri] && b.cats[ci].clues[ri].a) || "";
 }
-function openBuzzers() { mutate((L) => { L.seq += 1; L.seqKey = "s" + L.seq; L.open = true; L.winner = null; }); }
+function openBuzzers() { mutate((L) => { L.seq += 1; L.seqKey = "s" + L.seq; L.open = true; L.winner = null; }); sfx.open(); }
 function closeBuzzers() { mutate((L) => { L.open = false; }); }
 function markCorrect(k) {
   mutate((L) => { if (L.scores[k]) L.scores[k].score += L.clue ? L.clue.value : 0; L.winner = k; L.open = false; L.answer = clueAnswer(); });
-  beep(988, 0.15); setTimeout(() => beep(1319, 0.25), 140);
+  stopMusic(); sfx.correct();
 }
 function markWrong(k) {
   mutate((L) => { if (L.scores[k]) L.scores[k].score -= L.clue ? L.clue.value : 0; L.locked[k] = true; });
-  beep(180, 0.35);
+  sfx.wrong();
 }
-function revealAnswer() { mutate((L) => { L.answer = clueAnswer(); L.open = false; }); }
+function revealAnswer() { stopMusic(); mutate((L) => { L.answer = clueAnswer(); L.open = false; }); }
 function backToBoard() {
+  stopMusic();
   mutate((L) => { if (L.clue) L.used[L.clue.id] = true; L.phase = "board"; L.clue = null; L.answer = null; L.open = false; L.locked = {}; L.winner = null; });
 }
-function cancelClue() { mutate((L) => { L.phase = "board"; L.clue = null; L.answer = null; L.open = false; L.locked = {}; L.winner = null; }); }
+function cancelClue() { stopMusic(); mutate((L) => { L.phase = "board"; L.clue = null; L.answer = null; L.open = false; L.locked = {}; L.winner = null; }); }
 function adjust(k, d) { mutate((L) => { if (L.scores[k]) L.scores[k].score += d; }); }
 function addTeam(name) {
   name = name.trim().slice(0, 30); if (!name) return;
@@ -456,7 +505,10 @@ async function joinGame(code, name) {
     clearSubs();
     S.unsubs.push(onValue(gref("state"), (s) => {
       if (!s.exists()) { S.live = null; S.liveLoaded = true; render(); return; }
+      const prev = S.live;
       S.live = normLive(s.val()); S.liveLoaded = true;
+      if (prev && S.live.winner === S.uid && prev.winner !== S.uid) sfx.correct();
+      if (prev && S.live.locked[S.uid] && !prev.locked[S.uid]) sfx.wrong();
       if (S.live.seqKey !== S.buzzKey) watchBuzzes(S.live.seqKey);
       render();
     }));
@@ -642,6 +694,7 @@ function viewGame() {
     h("div", { class: "row" },
       h("span", null, "Join code ", h("span", { class: "joincode", style: "font-size:1.4rem" }, S.code)),
       h("span", { class: "pill" }, h("span", { class: "dot " + (S.connected ? "on" : "off") }), nOnline + " connected"),
+      muteBtn("btn sm"),
       h("button", { class: "btn sm", onclick: () => { S.showJoin = true; render(); } }, "Show join screen"),
       h("button", { class: "btn sm", onclick: () => { S.view = "home"; render(); } }, "Home"))));
   if (!b) { root.append(h("div", { style: "padding:24px" }, "This game's board isn't on this computer. Go Home and start a new game.")); return root; }
@@ -710,6 +763,8 @@ function clueOverlay() {
       L.answer == null && !L.winner ? (L.open
         ? h("button", { class: "btn", onclick: closeBuzzers }, "Lock buzzers")
         : h("button", { class: "btn primary", onclick: openBuzzers }, Object.keys(L.locked).length ? "Reopen buzzers (Space)" : "Open buzzers (Space)")) : null,
+      L.answer == null && !L.winner ? h("button", { class: "btn", onclick: () => { if (music) stopMusic(); else startMusic(() => softRender()); render(); } }, music ? "■ Stop music" : "♪ Thinking music") : null,
+      L.answer == null && !L.winner ? h("button", { class: "btn", onclick: () => { stopMusic(); sfx.timesUp(); render(); } }, "⏰ Time's up") : null,
       L.answer == null ? h("button", { class: "btn", onclick: revealAnswer }, "Reveal answer") : null,
       L.answer == null && !q.length && !Object.keys(L.locked).length ? h("button", { class: "btn", onclick: cancelClue, title: "Close without marking this clue as played" }, "Cancel") : null,
       h("button", { class: "btn primary", onclick: backToBoard }, "Back to board (Esc)"))));
@@ -748,6 +803,7 @@ function viewPlayer() {
     h("div", { class: "who" }, S.myName, me ? h("span", { class: "muted" }, " · " + me.score + " pts") : null),
     h("div", { class: "row" },
       h("span", { class: "pill" }, h("span", { class: "dot " + (S.connected ? "on" : "off") }), S.connected ? "Connected · " + S.code : "Reconnecting…"),
+      muteBtn("btn sm ghost"),
       h("button", { class: "btn sm ghost", onclick: () => { S.joined = false; clearSubs(); lastViewKey = ""; render(); } }, "Change name"))));
   const q = queue(), first = q[0];
   let status, mode = "idle";
