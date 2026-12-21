@@ -1,0 +1,796 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Classroom Jeopardy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f2f3f8; --fg:#151831; --muted:#5a6079; --card:#ffffff; --line:#d9dce8;
+  --accent:#1c30b5; --accent-fg:#ffffff; --soft:#e7eafb;
+  --board:#06105e; --tile:#1730c4; --tile-hover:#2442e0; --tile-used:#0b1670;
+  --gold:#f6c643; --clue-fg:#ffffff;
+  --good:#17894a; --bad:#c93a3a;
+  --buzz:#e23b3b; --buzz-dark:#a82222;
+  --radius:12px;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg:#0b0d1a; --fg:#e9ebf6; --muted:#9ca2c0; --card:#151930; --line:#2a3050;
+    --accent:#7c8cff; --accent-fg:#0b0d1a; --soft:#1e2445;
+    --good:#2fae66; --bad:#e25555;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{background:var(--bg);color:var(--fg);font:16px/1.45 Barlow,system-ui,sans-serif;min-height:100vh;overflow-x:hidden}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+.wrap{max-width:1200px;margin:0 auto;padding:20px 16px 48px}
+h1,h2,h3{font-family:"Barlow Condensed",Barlow,sans-serif;letter-spacing:.01em;margin:0}
+h1{font-size:2rem} h2{font-size:1.4rem}
+.muted{color:var(--muted)} .small{font-size:.875rem}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.spread{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.stack>*+*{margin-top:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:8px 14px;font-weight:600;line-height:1.2}
+.btn:hover{border-color:var(--accent)}
+.btn.primary{background:var(--accent);color:var(--accent-fg);border-color:var(--accent)}
+.btn.good{background:var(--good);color:#fff;border-color:var(--good)}
+.btn.bad{background:var(--bad);color:#fff;border-color:var(--bad)}
+.btn.ghost{background:transparent}
+.btn.sm{padding:5px 10px;font-size:.875rem}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 10px;font-size:.8rem;font-weight:600;background:var(--soft)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--muted)}
+.dot.on{background:var(--good)} .dot.off{background:var(--bad)}
+input[type=text],textarea{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 10px}
+textarea{resize:vertical;min-height:64px}
+input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.grid-boards{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:14px}
+.board-card h3{font-size:1.25rem}
+.board-card .cats{font-size:.85rem;color:var(--muted);margin:6px 0 12px}
+.notice{border-left:4px solid var(--accent);background:var(--soft);padding:12px 14px;border-radius:8px}
+.notice.warn{border-color:var(--bad)}
+ol.steps{margin:6px 0 0;padding-left:20px} ol.steps li+li{margin-top:4px}
+code{background:var(--soft);padding:1px 5px;border-radius:4px}
+/* editor */
+.cat-sec{margin-top:16px}
+.cat-head{display:flex;gap:10px;align-items:center}
+.cat-head input{font-family:"Barlow Condensed",sans-serif;font-size:1.25rem;font-weight:700;text-transform:uppercase}
+.clue-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin-top:10px}
+.clue-card{border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--bg)}
+.clue-card label{display:block;font-size:.75rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;margin:6px 0 3px}
+.clue-card .val{width:90px}
+.sticky-bar{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 0;border-bottom:1px solid var(--line)}
+/* game */
+.game{min-height:100vh;display:flex;flex-direction:column;background:var(--board);color:#fff}
+.game .topbar{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:10px 16px}
+.game .topbar h1{font-family:Anton,sans-serif;font-weight:400;font-size:1.6rem;letter-spacing:.03em}
+.game .btn{background:rgba(255,255,255,.08);border-color:rgba(255,255,255,.25);color:#fff}
+.game .btn:hover{border-color:var(--gold)}
+.game .pill{background:rgba(255,255,255,.12);color:#fff}
+.joincode{font-family:Anton,sans-serif;color:var(--gold);letter-spacing:.08em}
+.jboard{flex:1;display:grid;gap:6px;padding:6px 16px 10px;min-height:0}
+.jcell{background:var(--tile);border-radius:6px;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px;min-height:64px;box-shadow:inset 0 0 0 2px rgba(0,0,0,.25)}
+.jhead{font-family:"Barlow Condensed",sans-serif;font-weight:700;text-transform:uppercase;font-size:clamp(.8rem,1.6vw,1.35rem);line-height:1.1;color:#fff;background:var(--tile-used)}
+.jtile{font-family:Anton,sans-serif;color:var(--gold);font-size:clamp(1.2rem,3.6vw,3rem);border:0;text-shadow:2px 2px 0 rgba(0,0,0,.6)}
+.jtile:hover{background:var(--tile-hover)}
+.jtile.used{background:var(--tile-used);color:transparent;text-shadow:none;cursor:default}
+.scorebar{display:flex;gap:8px;flex-wrap:wrap;padding:10px 16px 16px;border-top:1px solid rgba(255,255,255,.15)}
+.chip{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:6px 8px 6px 12px;display:flex;align-items:center;gap:8px;min-width:0}
+.chip .nm{font-weight:600;max-width:14ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.chip .sc{font-family:Anton,sans-serif;font-size:1.15rem;color:var(--gold)}
+.chip .sc.neg{color:#ff8a8a}
+.chip.offline{opacity:.5}
+.chip .mini{border:0;background:rgba(255,255,255,.12);color:#fff;border-radius:6px;width:26px;height:26px;font-weight:700}
+.chip .mini:hover{background:rgba(255,255,255,.25)}
+/* overlays */
+.overlay{position:fixed;inset:0;z-index:20;background:var(--tile);color:var(--clue-fg);display:flex;flex-direction:column;overflow:auto}
+.overlay .ohead{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 18px;font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:1.3rem;text-transform:uppercase;background:rgba(0,0,0,.2)}
+.overlay .ohead .val{font-family:Anton,sans-serif;color:var(--gold);font-weight:400;font-size:1.6rem}
+.overlay .cluetext{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px 6vw;font-family:"Barlow Condensed",sans-serif;font-weight:700;text-transform:uppercase;font-size:clamp(1.6rem,4.4vw,3.8rem);line-height:1.15;text-shadow:3px 3px 0 rgba(0,0,0,.45);white-space:pre-wrap}
+.answerbox{margin:0 auto 10px;max-width:900px;width:calc(100% - 32px);background:rgba(0,0,0,.28);border:2px solid var(--gold);border-radius:12px;padding:12px 16px;text-align:center;font-size:clamp(1.1rem,2.4vw,1.8rem);font-weight:600}
+.answerbox .lbl{display:block;font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:var(--gold);font-weight:700}
+.controls{background:rgba(0,0,0,.3);padding:14px 18px 18px}
+.controls .btn{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.3);color:#fff}
+.controls .btn.primary{background:var(--gold);border-color:var(--gold);color:#1a1a1a}
+.controls .btn.good{background:var(--good);border-color:var(--good)}
+.controls .btn.bad{background:var(--bad);border-color:var(--bad)}
+.buzzstate{font-weight:700;font-size:1.05rem}
+.plist{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px;margin-top:12px}
+.prow{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:6px 8px}
+.prow.first{background:rgba(246,198,67,.22);border-color:var(--gold)}
+.prow.locked{opacity:.45}
+.prow .rank{font-family:Anton,sans-serif;color:var(--gold);width:28px;text-align:center}
+.prow .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.prow .btn{padding:4px 10px}
+.joinpanel{align-items:center;justify-content:center;text-align:center;padding:24px;gap:18px;background:var(--board)}
+.joinpanel .url{font-size:clamp(1.2rem,3.4vw,2.4rem);font-weight:700;word-break:break-all}
+.joinpanel .bigcode{font-size:clamp(4rem,16vw,11rem);line-height:1}
+.joinpanel .names{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;max-width:1000px}
+.joinpanel .names span{background:rgba(255,255,255,.12);border-radius:999px;padding:4px 12px;font-weight:600}
+/* player */
+.player{min-height:100vh;display:flex;flex-direction:column;align-items:center;padding:20px 16px 32px;text-align:center}
+.player .who{font-weight:700;font-size:1.1rem}
+.player .status{font-family:"Barlow Condensed",sans-serif;font-weight:700;font-size:clamp(1.4rem,5vw,2.2rem);margin:10px 0 4px;min-height:1.3em}
+.player .pclue{max-width:700px;background:var(--tile);color:#fff;border-radius:12px;padding:14px 18px;font-family:"Barlow Condensed",sans-serif;font-weight:700;text-transform:uppercase;font-size:clamp(1.05rem,3.4vw,1.5rem);line-height:1.2;margin:10px 0;white-space:pre-wrap}
+.player .pclue .meta{display:block;font-size:.85rem;color:var(--gold);letter-spacing:.06em;margin-bottom:4px}
+.buzzer{width:min(72vw,300px);height:min(72vw,300px);border-radius:50%;border:0;margin:18px 0;background:radial-gradient(circle at 35% 30%,#ff7a7a,var(--buzz) 55%,var(--buzz-dark));color:#fff;font-family:Anton,sans-serif;font-size:clamp(2.2rem,10vw,3.6rem);letter-spacing:.04em;box-shadow:0 10px 0 var(--buzz-dark),0 18px 30px rgba(0,0,0,.3);transition:transform .06s}
+.buzzer:active:not(:disabled){transform:translateY(8px);box-shadow:0 2px 0 var(--buzz-dark),0 6px 14px rgba(0,0,0,.3)}
+.buzzer:disabled{background:radial-gradient(circle at 35% 30%,#9aa0b8,#6d7390 60%,#4b5070);box-shadow:0 10px 0 #3d4260;cursor:not-allowed}
+.buzzer.win{background:radial-gradient(circle at 35% 30%,#7ee2a6,var(--good) 60%,#0d5a30);box-shadow:0 10px 0 #0d5a30}
+.lb{width:100%;max-width:420px;margin-top:14px;text-align:left}
+.lb .r{display:flex;justify-content:space-between;padding:6px 10px;border-bottom:1px solid var(--line)}
+.lb .r.me{font-weight:700;background:var(--soft);border-radius:6px}
+.joinform{width:100%;max-width:420px;margin-top:24px}
+.joinform input{font-size:1.2rem;padding:12px;text-align:center}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:50;font-weight:600;max-width:calc(100% - 32px)}
+@media (max-width:640px){
+  h1{font-size:1.6rem}
+  .jboard{gap:3px;padding:4px 8px}
+  .jcell{min-height:48px;padding:3px}
+  .scorebar,.game .topbar{padding-left:8px;padding-right:8px}
+}
+</style>
+</head>
+<body>
+<div id="app"><div class="wrap"><p class="muted">Loading…</p></div></div>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+import { getAuth, signInAnonymously, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+import { getDatabase, ref, set, get, remove, onValue, onDisconnect, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+/* ================= helpers ================= */
+const app = document.getElementById("app");
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "value") e.value = v;
+    else if (k === "style") e.style.cssText = v;
+    else e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat(Infinity)) {
+    if (c == null || c === false) continue;
+    e.append(c instanceof Node ? c : document.createTextNode(String(c)));
+  }
+  return e;
+}
+const rid = () => Math.random().toString(36).slice(2, 10);
+const clone = (o) => JSON.parse(JSON.stringify(o));
+const str = (v, max = 2000) => (typeof v === "string" ? v : v == null ? "" : String(v)).slice(0, max);
+const num = (v, d = 0) => (Number.isFinite(+v) ? +v : d);
+const obj = (v) => (v && typeof v === "object" ? v : {});
+function toast(msg) {
+  const t = h("div", { class: "toast", role: "status" }, msg);
+  document.body.append(t);
+  setTimeout(() => t.remove(), 3500);
+}
+let audioCtx = null;
+function beep(freq = 880, dur = 0.18) {
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "square"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.12, audioCtx.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+    o.connect(g).connect(audioCtx.destination);
+    o.start(); o.stop(audioCtx.currentTime + dur);
+  } catch (e) {}
+}
+function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+function lsDel(k) { try { localStorage.removeItem(k); } catch (e) {} }
+const CODE_CHARS = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+const cleanCode = (s) => str(s, 10).toUpperCase().replace(/[^A-Z]/g, "").slice(0, 6);
+
+/* ================= state ================= */
+const S = {
+  configured: false, db: null, uid: null, authErr: null,
+  role: null,          // "host" | "player"
+  view: "home",        // host: home | edit | game
+  showJoin: false,
+  boards: {}, editing: null,
+  code: null, live: null, players: {}, buzzes: {}, buzzKey: null,
+  unsubs: [], buzzUnsub: null,
+  connected: true,
+  // player
+  myName: lsGet("cj-name") || "", joined: false, joinCode: "", gameMissing: false, liveLoaded: false,
+};
+function freshLive(seq = 0) {
+  return { title: "", boardId: null, phase: "board", used: {}, clue: null, answer: null,
+    open: false, seq, seqKey: "s" + seq, locked: {}, winner: null, scores: {}, started: Date.now() };
+}
+function normLive(d) {
+  d = obj(d);
+  const L = freshLive(num(d.seq));
+  L.title = str(d.title, 120); L.boardId = d.boardId ? str(d.boardId, 60) : null;
+  L.phase = d.phase === "clue" ? "clue" : "board";
+  L.used = obj(d.used); L.locked = obj(d.locked);
+  L.seqKey = typeof d.seqKey === "string" ? d.seqKey : "s" + L.seq;
+  if (d.clue && typeof d.clue === "object") L.clue = { id: str(d.clue.id, 20), cat: str(d.clue.cat, 200), value: num(d.clue.value), text: str(d.clue.text) };
+  L.answer = d.answer == null ? null : str(d.answer);
+  L.open = !!d.open;
+  L.winner = d.winner ? str(d.winner, 200) : null;
+  for (const [k, v] of Object.entries(obj(d.scores))) L.scores[k] = { name: str(obj(v).name, 30) || "Player", score: num(obj(v).score), manual: !!obj(v).manual, j: num(obj(v).j) };
+  L.started = num(d.started);
+  return L;
+}
+const order = (L) => Object.keys(L.scores).sort((a, b) => (L.scores[a].j - L.scores[b].j) || a.localeCompare(b));
+
+/* ================= boards (stored in this browser) ================= */
+const LS_BOARDS = "cj-boards-v1";
+const DEFAULT_VALUES = [100, 200, 300, 400, 500];
+function blankBoard() {
+  return { id: "b" + rid(), title: "New board",
+    cats: Array.from({ length: 5 }, (_, i) => ({ name: "Category " + (i + 1), clues: DEFAULT_VALUES.map((v) => ({ v, q: "", a: "" })) })) };
+}
+function normBoard(d, id) {
+  const cats = Array.isArray(d && d.cats) ? d.cats.slice(0, 6) : [];
+  return { id, title: str(d && d.title, 120) || "Untitled board", updated: num(d && d.updated),
+    cats: cats.map((c) => ({ name: str(c && c.name, 120),
+      clues: (Array.isArray(c && c.clues) ? c.clues.slice(0, 6) : []).map((q) => ({ v: num(q && q.v), q: str(q && q.q), a: str(q && q.a) })) })) };
+}
+function loadBoards() {
+  try { const raw = JSON.parse(lsGet(LS_BOARDS) || "{}"); for (const [id, b] of Object.entries(raw)) S.boards[id] = normBoard(b, id); } catch (e) {}
+}
+function persistBoards() {
+  const o = {}; for (const [id, b] of Object.entries(S.boards)) o[id] = { title: b.title, cats: b.cats, updated: b.updated };
+  lsSet(LS_BOARDS, JSON.stringify(o));
+}
+function saveBoard(b) { b.updated = Date.now(); S.boards[b.id] = normBoard(b, b.id); S.boards[b.id].updated = b.updated; persistBoards(); }
+function deleteBoard(id) { delete S.boards[id]; persistBoards(); }
+const rowsOf = (b) => Math.max(0, ...b.cats.map((c) => c.clues.length));
+function exportBoards() {
+  const data = { format: "classroom-jeopardy-boards", version: 1, boards: Object.values(S.boards).map((b) => ({ title: b.title, cats: b.cats })) };
+  const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" })), download: "my-jeopardy-boards.json" });
+  document.body.append(a); a.click(); a.remove();
+}
+function importBoardsFile(file) {
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const d = JSON.parse(r.result);
+      const list = Array.isArray(d) ? d : Array.isArray(d.boards) ? d.boards : [d];
+      let n = 0;
+      for (const b of list) { if (!b || !Array.isArray(b.cats)) continue; const id = "b" + rid(); S.boards[id] = normBoard(b, id); S.boards[id].updated = Date.now() + n; n++; }
+      persistBoards(); toast(n ? "Imported " + n + " board" + (n > 1 ? "s" : "") : "No boards found in that file"); render();
+    } catch (e) { toast("That file isn't a boards file."); }
+  };
+  r.readAsText(file);
+}
+function parseImport(text) {
+  const cats = [], byName = {};
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    let cols = line.split("\t"); if (cols.length < 3) cols = line.split(/\s*\|\s*/); if (cols.length < 3) continue;
+    const [cat, a, b, c] = cols.map((s) => s.trim());
+    let v = null, q, ans;
+    if (cols.length >= 4 && /^\$?\d+$/.test(a)) { v = +a.replace("$", ""); q = b; ans = c; } else { q = a; ans = b; }
+    if (/^category$/i.test(cat)) continue;
+    if (!byName[cat]) { if (cats.length >= 6) continue; byName[cat] = { name: cat, clues: [] }; cats.push(byName[cat]); }
+    const cc = byName[cat]; if (cc.clues.length >= 6) continue;
+    cc.clues.push({ v: v != null ? v : (cc.clues.length + 1) * 100, q, a: ans || "" });
+  }
+  return cats;
+}
+
+/* ================= Firebase ================= */
+async function initFirebase() {
+  let cfg = null;
+  try { cfg = (await import("./firebase-config.js")).firebaseConfig; } catch (e) {}
+  S.configured = !!(cfg && cfg.apiKey && !/PASTE/i.test(cfg.apiKey) && cfg.databaseURL && !/PASTE/i.test(cfg.databaseURL));
+  if (!S.configured) { render(); return; }
+  try {
+    const fb = initializeApp(cfg);
+    S.db = getDatabase(fb);
+    const auth = getAuth(fb);
+    onAuthStateChanged(auth, (u) => { if (u) { S.uid = u.uid; onReady(); } });
+    await signInAnonymously(auth);
+    onValue(ref(S.db, ".info/connected"), (s) => { S.connected = !!s.val(); softRender(); });
+  } catch (e) {
+    S.authErr = (e && (e.code || e.message)) || "error";
+    render();
+  }
+}
+const gref = (...p) => ref(S.db, ["games", S.code, ...p].join("/"));
+let readyOnce = false;
+async function onReady() {
+  if (readyOnce) return; readyOnce = true;
+  const params = new URLSearchParams(location.search);
+  const join = cleanCode(params.get("join") || params.get("code") || "");
+  if (join) { S.role = "player"; S.joinCode = join; render(); return; }
+  if (params.has("host") || lsGet("cj-host-code")) { await becomeHost(); return; }
+  render();
+}
+function clearSubs() { S.unsubs.forEach((u) => u()); S.unsubs = []; if (S.buzzUnsub) { S.buzzUnsub(); S.buzzUnsub = null; S.buzzKey = null; } }
+function watchBuzzes(key) {
+  if (S.buzzKey === key) return;
+  if (S.buzzUnsub) S.buzzUnsub();
+  S.buzzKey = key; S.buzzes = {};
+  S.buzzUnsub = onValue(gref("buzzes", key), (s) => {
+    const prevFirst = queue()[0];
+    S.buzzes = obj(s.val());
+    const first = queue()[0];
+    if (first && first !== prevFirst) {
+      if (S.role === "host") beep(660, 0.25);
+      else if (first === S.uid) beep(880, 0.25);
+    }
+    softRender();
+  });
+}
+/* buzz order: server timestamps, earliest first, skipping locked-out players */
+function queue() {
+  const L = S.live; if (!L) return [];
+  return Object.entries(S.buzzes).filter(([k, t]) => typeof t === "number" && !L.locked[k])
+    .sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0])).map(([k]) => k);
+}
+const nameOf = (k) => (S.live && S.live.scores[k] && S.live.scores[k].name) || (S.players[k] && str(S.players[k].name, 30)) || "A player";
+
+/* ================= host ================= */
+async function becomeHost() {
+  S.role = "host"; S.view = "home";
+  loadBoards();
+  const saved = cleanCode(lsGet("cj-host-code") || "");
+  if (saved) {
+    try {
+      S.code = saved;
+      const hostSnap = await get(gref("host"));
+      if (hostSnap.val() === S.uid) {
+        const st = await get(gref("state"));
+        S.live = st.exists() ? normLive(st.val()) : null;
+        if (S.live) attachHost();
+      } else { S.code = null; lsDel("cj-host-code"); }
+    } catch (e) { S.code = null; }
+  }
+  render();
+}
+function attachHost() {
+  clearSubs();
+  S.unsubs.push(onValue(gref("players"), (s) => { S.players = obj(s.val()); syncPlayers(); softRender(); }));
+  watchBuzzes(S.live.seqKey);
+}
+async function newCode() {
+  for (let i = 0; i < 8; i++) {
+    let c = ""; for (let j = 0; j < 4; j++) c += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)];
+    try { await set(ref(S.db, "games/" + c + "/host"), S.uid); return c; } catch (e) { /* taken, try another */ }
+  }
+  throw new Error("Couldn't create a game code");
+}
+let writing = false, dirty = false;
+async function pushLive() {
+  dirty = true; if (writing) return; writing = true;
+  while (dirty) {
+    dirty = false;
+    try { await set(gref("state"), clone(S.live)); }
+    catch (e) { toast("Couldn't update the game (" + (e.code || "error") + "). Check your internet and Firebase setup."); }
+  }
+  writing = false;
+}
+function mutate(fn) { fn(S.live); if (S.live.seqKey !== S.buzzKey) watchBuzzes(S.live.seqKey); pushLive(); render(); }
+function syncPlayers() {
+  if (S.role !== "host" || !S.live) return;
+  let changed = false;
+  for (const [k, p] of Object.entries(S.players)) {
+    const name = str(obj(p).name, 30).trim(); if (!name) continue;
+    const cur = S.live.scores[k];
+    if (!cur) { S.live.scores[k] = { name, score: 0, manual: false, j: num(obj(p).joined) || Date.now() }; changed = true; }
+    else if (cur.name !== name) { cur.name = name; changed = true; }
+  }
+  if (changed) pushLive();
+}
+async function startGame(boardId) {
+  const b = S.boards[boardId]; if (!b) return;
+  try {
+    if (!S.code) { S.code = await newCode(); lsSet("cj-host-code", S.code); }
+  } catch (e) { toast("Couldn't create a game. Check your Firebase setup."); return; }
+  const prev = S.live;
+  const L = freshLive(prev ? prev.seq + 1 : 1);
+  L.title = b.title; L.boardId = b.id;
+  if (prev) for (const [k, s] of Object.entries(prev.scores)) L.scores[k] = { ...s, score: 0 };
+  S.live = L;
+  attachHost(); syncPlayers(); await pushLive();
+  S.view = "game"; S.showJoin = true; render();
+}
+async function endGame() {
+  try { if (S.code) await remove(ref(S.db, "games/" + S.code)); } catch (e) {}
+  clearSubs(); lsDel("cj-host-code");
+  S.code = null; S.live = null; S.players = {}; S.buzzes = {}; S.view = "home"; render();
+}
+const currentBoard = () => (S.live && S.boards[S.live.boardId]) || null;
+function openClue(ci, ri) {
+  const b = currentBoard(); const cat = b && b.cats[ci], cl = cat && cat.clues[ri]; if (!cl) return;
+  mutate((L) => { L.phase = "clue"; L.clue = { id: ci + "-" + ri, cat: cat.name, value: cl.v, text: cl.q };
+    L.answer = null; L.open = false; L.locked = {}; L.winner = null; L.seq += 1; L.seqKey = "s" + L.seq; });
+}
+function clueAnswer() {
+  const b = currentBoard(), L = S.live; if (!b || !L.clue) return "";
+  const [ci, ri] = L.clue.id.split("-").map(Number);
+  return (b.cats[ci] && b.cats[ci].clues[ri] && b.cats[ci].clues[ri].a) || "";
+}
+function openBuzzers() { mutate((L) => { L.seq += 1; L.seqKey = "s" + L.seq; L.open = true; L.winner = null; }); }
+function closeBuzzers() { mutate((L) => { L.open = false; }); }
+function markCorrect(k) {
+  mutate((L) => { if (L.scores[k]) L.scores[k].score += L.clue ? L.clue.value : 0; L.winner = k; L.open = false; L.answer = clueAnswer(); });
+  beep(988, 0.15); setTimeout(() => beep(1319, 0.25), 140);
+}
+function markWrong(k) {
+  mutate((L) => { if (L.scores[k]) L.scores[k].score -= L.clue ? L.clue.value : 0; L.locked[k] = true; });
+  beep(180, 0.35);
+}
+function revealAnswer() { mutate((L) => { L.answer = clueAnswer(); L.open = false; }); }
+function backToBoard() {
+  mutate((L) => { if (L.clue) L.used[L.clue.id] = true; L.phase = "board"; L.clue = null; L.answer = null; L.open = false; L.locked = {}; L.winner = null; });
+}
+function cancelClue() { mutate((L) => { L.phase = "board"; L.clue = null; L.answer = null; L.open = false; L.locked = {}; L.winner = null; }); }
+function adjust(k, d) { mutate((L) => { if (L.scores[k]) L.scores[k].score += d; }); }
+function addTeam(name) {
+  name = name.trim().slice(0, 30); if (!name) return;
+  mutate((L) => { L.scores["team-" + rid()] = { name, score: 0, manual: true, j: Date.now() }; });
+}
+function removePlayer(k) {
+  mutate((L) => { delete L.scores[k]; });
+  if (S.players[k]) remove(gref("players", k)).catch(() => {});
+}
+
+/* ================= player ================= */
+async function joinGame(code, name) {
+  code = cleanCode(code); name = name.trim().slice(0, 30);
+  if (!code) { toast("Type the game code on the board."); return; }
+  if (!name) { toast("Type your name or team name."); return; }
+  S.code = code; S.myName = name; lsSet("cj-name", name);
+  try {
+    const st = await get(gref("state"));
+    if (!st.exists()) { S.gameMissing = true; S.code = null; render(); return; }
+    S.gameMissing = false;
+    await set(gref("players", S.uid), { name, online: true, joined: serverTimestamp() });
+    onDisconnect(ref(S.db, "games/" + code + "/players/" + S.uid + "/online")).set(false);
+    S.joined = true; S.liveLoaded = false;
+    clearSubs();
+    S.unsubs.push(onValue(gref("state"), (s) => {
+      if (!s.exists()) { S.live = null; S.liveLoaded = true; render(); return; }
+      S.live = normLive(s.val()); S.liveLoaded = true;
+      if (S.live.seqKey !== S.buzzKey) watchBuzzes(S.live.seqKey);
+      render();
+    }));
+    S.unsubs.push(onValue(ref(S.db, ".info/connected"), (s) => {
+      if (s.val() && S.joined) set(gref("players", S.uid, "online"), true).catch(() => {});
+    }));
+    history.replaceState(null, "", "?join=" + code);
+    render();
+  } catch (e) { toast("Couldn't join (" + (e.code || "error") + ")."); }
+}
+function canBuzz() {
+  const L = S.live;
+  return !!(L && S.joined && L.phase === "clue" && L.open && !L.locked[S.uid] && !(S.uid in S.buzzes) && !L.winner);
+}
+function buzz() {
+  if (!canBuzz()) return;
+  const key = S.live.seqKey;
+  S.buzzes = { ...S.buzzes, [S.uid]: "pending" };
+  render();
+  set(gref("buzzes", key, S.uid), serverTimestamp()).catch(() => { const b = { ...S.buzzes }; delete b[S.uid]; S.buzzes = b; render(); });
+}
+
+/* ================= render ================= */
+let lastViewKey = "";
+function softRender() { render(); }
+function viewKey() {
+  if (!S.configured) return "setup";
+  if (S.authErr) return "autherr";
+  if (!S.uid) return "loading";
+  if (!S.role) return "choose";
+  if (S.role === "player") return S.joined ? "player" : "player-join";
+  return S.view;
+}
+function render() {
+  const key = viewKey();
+  if (key === lastViewKey && (key === "edit" || key === "player-join" || key === "choose")) return;
+  lastViewKey = key;
+  const y = window.scrollY;
+  const focusId = document.activeElement && document.activeElement.id;
+  app.replaceChildren(build(key));
+  if (key !== "game") window.scrollTo(0, y);
+  if (focusId) { const f = document.getElementById(focusId); if (f) { f.focus(); try { f.setSelectionRange(f.value.length, f.value.length); } catch (e) {} } }
+}
+function build(key) {
+  switch (key) {
+    case "setup": return viewSetup();
+    case "autherr": return h("div", { class: "wrap stack" }, h("h1", null, "Classroom Jeopardy"),
+      h("div", { class: "notice warn" }, "Couldn't connect to Firebase (" + S.authErr + "). In the Firebase console, make sure Anonymous sign-in is turned on and your site's domain is listed under Authentication → Settings → Authorized domains."));
+    case "loading": return h("div", { class: "wrap" }, h("p", { class: "muted" }, "Connecting…"));
+    case "choose": return viewChoose();
+    case "player-join": return viewJoin();
+    case "player": return viewPlayer();
+    case "edit": return viewEdit();
+    case "game": return viewGame();
+    default: return viewHome();
+  }
+}
+function viewSetup() {
+  return h("div", { class: "wrap stack" }, h("h1", null, "Classroom Jeopardy"),
+    h("div", { class: "notice warn" }, "This site isn't connected to Firebase yet. Open ", h("code", null, "firebase-config.js"), ", paste in your Firebase settings, and upload it again. The README file has step-by-step instructions."));
+}
+function viewChoose() {
+  const inp = h("input", { type: "text", id: "code-input", placeholder: "Game code", maxlength: "6", autocomplete: "off", style: "text-transform:uppercase;font-size:1.4rem;text-align:center;letter-spacing:.15em" });
+  const go = () => { S.role = "player"; S.joinCode = cleanCode(inp.value); render(); };
+  inp.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+  return h("div", { class: "player" },
+    h("h1", null, "Classroom Jeopardy"),
+    h("p", { class: "muted" }, "Students: type the code shown on the board."),
+    h("div", { class: "joinform stack" }, inp, h("button", { class: "btn primary", style: "width:100%;padding:12px;font-size:1.1rem", onclick: go }, "Join game")),
+    h("p", { style: "margin-top:48px" }, h("button", { class: "btn sm ghost", onclick: () => { history.replaceState(null, "", "?host"); becomeHost(); } }, "Teacher? Host a game")));
+}
+
+/* ---------- host home ---------- */
+function viewHome() {
+  const L = S.live;
+  const boards = Object.values(S.boards).sort((a, b) => (b.updated || 0) - (a.updated || 0));
+  const fileIn = h("input", { type: "file", accept: ".json,application/json", style: "display:none", onchange: (e) => { if (e.target.files[0]) importBoardsFile(e.target.files[0]); e.target.value = ""; } });
+  return h("div", { class: "wrap stack" },
+    h("div", { class: "spread" },
+      h("div", null, h("h1", null, "Classroom Jeopardy"), h("div", { class: "muted" }, "Build boards, project the game, and let students ring in from their laptops.")),
+      h("span", { class: "pill" }, h("span", { class: "dot " + (S.connected ? "on" : "off") }), S.connected ? "Connected" : "Offline")),
+    L ? h("div", { class: "card spread" },
+      h("div", null, h("h2", null, "Game in progress: " + (L.title || "Untitled")),
+        h("div", { class: "muted small" }, "Code ", h("b", null, S.code), " · " + Object.keys(L.scores).length + " players · " + Object.keys(L.used).length + " clues played")),
+      h("div", { class: "row" },
+        h("button", { class: "btn primary", onclick: () => { S.view = "game"; render(); } }, "Resume game"),
+        confirmBtn("End game", "Click again to end", endGame, "btn"))) : null,
+    h("div", { class: "spread" }, h("h2", null, "Your boards"),
+      h("div", { class: "row" },
+        h("button", { class: "btn primary", onclick: () => editBoard(blankBoard()) }, "+ New board"),
+        h("button", { class: "btn", onclick: () => fileIn.click() }, "Import boards file"),
+        h("button", { class: "btn", disabled: !boards.length, onclick: exportBoards }, "Export / back up"), fileIn)),
+    boards.length === 0 ? h("div", { class: "card muted" }, "No boards yet. Click “New board”, or “Import boards file” to load a saved set (like my-boards.json).") :
+    h("div", { class: "grid-boards" }, boards.map((b) => h("div", { class: "card board-card" },
+      h("h3", null, b.title),
+      h("div", { class: "cats" }, b.cats.map((c) => c.name || "—").join(" · ")),
+      h("div", { class: "row" },
+        h("button", { class: "btn primary sm", onclick: () => startGame(b.id) }, L ? "Play (same players, new scores)" : "Play"),
+        h("button", { class: "btn sm", onclick: () => editBoard(b) }, "Edit"),
+        h("button", { class: "btn sm", onclick: () => { const c = clone(b); c.id = "b" + rid(); c.title = b.title + " (copy)"; saveBoard(c); render(); } }, "Duplicate"),
+        confirmBtn("Delete", "Confirm delete", () => { deleteBoard(b.id); render(); }, "btn sm ghost"))))),
+    h("div", { class: "card" },
+      h("h2", null, "Good to know"),
+      h("ol", { class: "steps" },
+        h("li", null, "Boards are saved in this browser on this computer. Use “Export / back up” to keep a copy or move them to another computer."),
+        h("li", null, "When you start a game, a join code appears. Students go to this site, type the code and their name, and get a buzzer — no accounts."),
+        h("li", null, "Answers never leave your computer until you reveal them, so students can't peek."))));
+}
+function confirmBtn(label, confirmLabel, action, cls) {
+  const b = h("button", { class: cls }, label); let armed = false, t;
+  b.addEventListener("click", () => {
+    if (!armed) { armed = true; b.textContent = confirmLabel; t = setTimeout(() => { armed = false; b.textContent = label; }, 3000); return; }
+    clearTimeout(t); action();
+  });
+  return b;
+}
+
+/* ---------- editor ---------- */
+function editBoard(b) { S.editing = clone(b); S.view = "edit"; lastViewKey = ""; render(); window.scrollTo(0, 0); }
+function viewEdit() {
+  const B = S.editing, body = h("div");
+  const redraw = () => body.replaceChildren(...editBody());
+  function editBody() {
+    const rows = rowsOf(B);
+    return [
+      h("div", { class: "row", style: "margin-top:14px" },
+        h("button", { class: "btn sm", disabled: B.cats.length >= 6, onclick: () => { B.cats.push({ name: "Category " + (B.cats.length + 1), clues: Array.from({ length: Math.max(rows, 1) }, (_, i) => ({ v: (i + 1) * 100, q: "", a: "" })) }); redraw(); } }, "+ Category"),
+        h("button", { class: "btn sm", disabled: rows >= 6, onclick: () => { B.cats.forEach((c) => c.clues.push({ v: (c.clues.length + 1) * 100, q: "", a: "" })); redraw(); } }, "+ Row"),
+        h("button", { class: "btn sm", disabled: rows <= 1, onclick: () => { B.cats.forEach((c) => c.clues.pop()); redraw(); } }, "− Row"),
+        h("span", { class: "muted small" }, B.cats.length + " categories × " + rows + " clues (up to 6 × 6)")),
+      ...B.cats.map((c, ci) => h("section", { class: "card cat-sec" },
+        h("div", { class: "cat-head" },
+          h("input", { type: "text", value: c.name, placeholder: "Category name", "aria-label": "Category " + (ci + 1) + " name", oninput: (e) => { c.name = e.target.value; } }),
+          h("button", { class: "btn sm ghost", disabled: ci === 0, title: "Move left", onclick: () => { B.cats.splice(ci - 1, 0, B.cats.splice(ci, 1)[0]); redraw(); } }, "←"),
+          h("button", { class: "btn sm ghost", disabled: ci === B.cats.length - 1, title: "Move right", onclick: () => { B.cats.splice(ci + 1, 0, B.cats.splice(ci, 1)[0]); redraw(); } }, "→"),
+          confirmBtn("Remove", "Sure?", () => { B.cats.splice(ci, 1); redraw(); }, "btn sm ghost")),
+        h("div", { class: "clue-grid" }, c.clues.map((q) => h("div", { class: "clue-card" },
+          h("label", null, "Points"),
+          h("input", { type: "text", inputmode: "numeric", class: "val", value: String(q.v), oninput: (e) => { q.v = num(e.target.value.replace(/[^\d-]/g, ""), 0); } }),
+          h("label", null, "Clue (shown on screen)"),
+          h("textarea", { rows: "3", oninput: (e) => { q.q = e.target.value; } }, q.q),
+          h("label", null, "Answer (only you see it)"),
+          h("input", { type: "text", value: q.a, oninput: (e) => { q.a = e.target.value; } })))))),
+      importBox(B, redraw),
+    ];
+  }
+  const leave = () => { S.view = "home"; S.editing = null; lastViewKey = ""; render(); };
+  const root = h("div", { class: "wrap" },
+    h("div", { class: "sticky-bar spread" },
+      h("div", { style: "flex:1;min-width:220px" },
+        h("input", { type: "text", value: B.title, placeholder: "Board title", "aria-label": "Board title", style: "font-size:1.3rem;font-weight:700", oninput: (e) => { B.title = e.target.value; } })),
+      h("div", { class: "row" },
+        h("button", { class: "btn", onclick: leave }, "Cancel"),
+        h("button", { class: "btn primary", onclick: () => { if (!B.title.trim()) B.title = "Untitled board"; saveBoard(B); toast("Board saved"); leave(); } }, "Save board"))),
+    body);
+  redraw();
+  return root;
+}
+function importBox(B, redraw) {
+  const ta = h("textarea", { rows: "6", placeholder: "Category\tClue\tAnswer" });
+  return h("details", { class: "card", style: "margin-top:18px" },
+    h("summary", { style: "cursor:pointer;font-weight:700" }, "Paste from a spreadsheet"),
+    h("p", { class: "muted small" }, "Copy three columns from Google Sheets or Excel — Category, Clue, Answer — and paste them below (one clue per row, easiest first). Add a points column after Category for custom values. This replaces the board above."),
+    ta,
+    h("div", { class: "row", style: "margin-top:8px" },
+      h("button", { class: "btn primary sm", onclick: () => {
+        const cats = parseImport(ta.value);
+        if (!cats.length) { toast("Nothing to import — check that the columns are tab-separated."); return; }
+        B.cats = cats; ta.value = ""; redraw(); toast("Imported " + cats.length + " categories");
+      } }, "Replace board with pasted rows")));
+}
+
+/* ---------- host game ---------- */
+const joinURL = () => (location.host + location.pathname.replace(/index\.html$/, "")).replace(/\/$/, "");
+const onlineKey = (k) => !!(S.players[k] && S.players[k].online);
+function viewGame() {
+  const L = S.live, b = currentBoard();
+  if (!L) { S.view = "home"; return viewHome(); }
+  const nOnline = Object.keys(S.players).filter(onlineKey).length;
+  const root = h("div", { class: "game" });
+  root.append(h("div", { class: "topbar" },
+    h("div", { class: "row" }, h("h1", null, L.title || "Jeopardy!")),
+    h("div", { class: "row" },
+      h("span", null, "Join code ", h("span", { class: "joincode", style: "font-size:1.4rem" }, S.code)),
+      h("span", { class: "pill" }, h("span", { class: "dot " + (S.connected ? "on" : "off") }), nOnline + " connected"),
+      h("button", { class: "btn sm", onclick: () => { S.showJoin = true; render(); } }, "Show join screen"),
+      h("button", { class: "btn sm", onclick: () => { S.view = "home"; render(); } }, "Home"))));
+  if (!b) { root.append(h("div", { style: "padding:24px" }, "This game's board isn't on this computer. Go Home and start a new game.")); return root; }
+  const n = b.cats.length, rows = rowsOf(b);
+  const grid = h("div", { class: "jboard", style: `grid-template-columns:repeat(${n},minmax(0,1fr));grid-template-rows:auto repeat(${rows},1fr)` });
+  b.cats.forEach((c) => grid.append(h("div", { class: "jcell jhead" }, c.name)));
+  for (let r = 0; r < rows; r++) b.cats.forEach((c, ci) => {
+    const cl = c.clues[r], id = ci + "-" + r;
+    if (!cl) { grid.append(h("div", { class: "jcell jtile used" })); return; }
+    const used = !!L.used[id];
+    grid.append(h("button", { class: "jcell jtile" + (used ? " used" : ""), disabled: used, "aria-label": c.name + " for " + cl.v + (used ? " (played)" : ""), onclick: () => openClue(ci, r) }, used ? "" : String(cl.v)));
+  });
+  root.append(grid, scoreBar());
+  if (L.phase === "clue" && L.clue) root.append(clueOverlay());
+  else if (S.showJoin) root.append(joinOverlay());
+  return root;
+}
+function joinOverlay() {
+  const L = S.live;
+  const names = order(L).map((k) => L.scores[k].name);
+  return h("div", { class: "overlay joinpanel" },
+    h("div", { style: "font-size:1.3rem;font-weight:600;opacity:.85" }, "Go to"),
+    h("div", { class: "url" }, joinURL()),
+    h("div", { style: "font-size:1.3rem;font-weight:600;opacity:.85" }, "and enter code"),
+    h("div", { class: "joincode bigcode" }, S.code),
+    h("div", { style: "opacity:.85" }, names.length + " joined"),
+    h("div", { class: "names" }, names.map((n) => h("span", null, n))),
+    h("button", { class: "btn", style: "background:var(--gold);color:#1a1a1a;border-color:var(--gold);font-size:1.2rem;padding:10px 22px", onclick: () => { S.showJoin = false; render(); } }, "Start playing"));
+}
+function scoreBar() {
+  const L = S.live, bar = h("div", { class: "scorebar" });
+  const keys = order(L);
+  if (!keys.length) bar.append(h("span", { style: "opacity:.75" }, "Waiting for players… or add teams by hand →"));
+  for (const k of keys) {
+    const s = L.scores[k]; const off = !s.manual && !onlineKey(k);
+    bar.append(h("div", { class: "chip" + (off ? " offline" : ""), title: off ? "Not connected right now" : "" },
+      h("span", { class: "nm" }, s.name),
+      h("span", { class: "sc" + (s.score < 0 ? " neg" : "") }, String(s.score)),
+      h("button", { class: "mini", title: "−100", "aria-label": "Subtract 100 from " + s.name, onclick: () => adjust(k, -100) }, "−"),
+      h("button", { class: "mini", title: "+100", "aria-label": "Add 100 to " + s.name, onclick: () => adjust(k, 100) }, "+"),
+      h("button", { class: "mini", title: "Remove", "aria-label": "Remove " + s.name, onclick: () => removePlayer(k) }, "×")));
+  }
+  const inp = h("input", { type: "text", id: "team-input", value: S.teamDraft || "", oninput: (e) => { S.teamDraft = e.target.value; }, placeholder: "Add team", "aria-label": "New team name", style: "width:140px;background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.25);color:#fff" });
+  const add = () => { const v = inp.value; S.teamDraft = ""; addTeam(v); };
+  inp.addEventListener("keydown", (e) => { if (e.key === "Enter") add(); });
+  bar.append(h("div", { class: "row", style: "margin-left:auto" }, inp, h("button", { class: "btn sm", onclick: add }, "Add")));
+  return bar;
+}
+function clueOverlay() {
+  const L = S.live, c = L.clue, q = queue();
+  const ov = h("div", { class: "overlay", role: "dialog", "aria-label": "Clue" });
+  ov.append(h("div", { class: "ohead" }, h("span", null, c.cat), h("span", { class: "val" }, String(c.value))));
+  ov.append(h("div", { class: "cluetext" }, c.text || "(No clue text — edit this board to add one.)"));
+  if (L.answer != null) ov.append(h("div", { class: "answerbox" }, h("span", { class: "lbl" }, "Answer"), L.answer || "(no answer entered)"));
+  const first = q[0];
+  let state;
+  if (L.winner) state = "✓ " + nameOf(L.winner) + " got it!";
+  else if (L.answer != null) state = "Answer revealed.";
+  else if (first) state = "🔔 " + nameOf(first) + " rang in first";
+  else if (L.open) state = "Buzzers are open — waiting for someone to ring in…";
+  else state = "Read the clue, then open the buzzers.";
+  const ctr = h("div", { class: "controls" });
+  ctr.append(h("div", { class: "spread" },
+    h("div", { class: "buzzstate" }, state),
+    h("div", { class: "row" },
+      L.answer == null && !L.winner ? (L.open
+        ? h("button", { class: "btn", onclick: closeBuzzers }, "Lock buzzers")
+        : h("button", { class: "btn primary", onclick: openBuzzers }, Object.keys(L.locked).length ? "Reopen buzzers (Space)" : "Open buzzers (Space)")) : null,
+      L.answer == null ? h("button", { class: "btn", onclick: revealAnswer }, "Reveal answer") : null,
+      L.answer == null && !q.length && !Object.keys(L.locked).length ? h("button", { class: "btn", onclick: cancelClue, title: "Close without marking this clue as played" }, "Cancel") : null,
+      h("button", { class: "btn primary", onclick: backToBoard }, "Back to board (Esc)"))));
+  const keys = [...q.filter((k) => L.scores[k]), ...order(L).filter((k) => !q.includes(k))];
+  const list = h("div", { class: "plist" });
+  for (const k of keys) {
+    const s = L.scores[k]; const qi = q.indexOf(k), locked = !!L.locked[k], done = !!L.winner;
+    list.append(h("div", { class: "prow" + (qi === 0 && !done ? " first" : "") + (locked ? " locked" : "") },
+      h("span", { class: "rank" }, qi >= 0 ? "#" + (qi + 1) : ""),
+      h("span", { class: "nm" }, s.name + (L.winner === k ? " ✓" : locked ? " ✗" : "")),
+      h("button", { class: "btn good", disabled: done || locked, "aria-label": s.name + " correct", onclick: () => markCorrect(k) }, "✓"),
+      h("button", { class: "btn bad", disabled: done || locked, "aria-label": s.name + " wrong", onclick: () => markWrong(k) }, "✗")));
+  }
+  ctr.append(keys.length ? list : h("p", { style: "opacity:.75;margin:10px 0 0" }, "No players yet — add teams on the board screen or have students join."));
+  ov.append(ctr);
+  return ov;
+}
+
+/* ---------- player ---------- */
+function viewJoin() {
+  const codeIn = h("input", { type: "text", id: "join-code", value: S.joinCode, maxlength: "6", placeholder: "Game code", autocomplete: "off", "aria-label": "Game code", style: "text-transform:uppercase;letter-spacing:.15em" });
+  const nameIn = h("input", { type: "text", id: "join-name", value: S.myName, maxlength: "30", placeholder: "Your name or team name", "aria-label": "Your name or team name" });
+  const go = () => joinGame(codeIn.value, nameIn.value);
+  [codeIn, nameIn].forEach((i) => i.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); }));
+  setTimeout(() => (S.joinCode ? nameIn : codeIn).focus(), 50);
+  return h("div", { class: "player" },
+    h("h1", null, "Classroom Jeopardy"),
+    h("p", { class: "muted" }, "Enter the code on the board and your name."),
+    S.gameMissing ? h("div", { class: "notice warn", style: "max-width:460px;text-align:left" }, "No game with that code is running. Check the code on the board.") : null,
+    h("div", { class: "joinform stack" }, codeIn, nameIn, h("button", { class: "btn primary", style: "width:100%;padding:12px;font-size:1.1rem", onclick: go }, "Join game")));
+}
+function viewPlayer() {
+  const L = S.live, k = S.uid, me = L && L.scores[k];
+  const root = h("div", { class: "player" });
+  root.append(h("div", { class: "spread", style: "width:100%;max-width:700px" },
+    h("div", { class: "who" }, S.myName, me ? h("span", { class: "muted" }, " · " + me.score + " pts") : null),
+    h("div", { class: "row" },
+      h("span", { class: "pill" }, h("span", { class: "dot " + (S.connected ? "on" : "off") }), S.connected ? "Connected · " + S.code : "Reconnecting…"),
+      h("button", { class: "btn sm ghost", onclick: () => { S.joined = false; clearSubs(); lastViewKey = ""; render(); } }, "Change name"))));
+  const q = queue(), first = q[0];
+  let status, mode = "idle";
+  if (!S.liveLoaded) status = "Connecting to the game…";
+  else if (!L) status = "This game has ended.";
+  else if (L.phase !== "clue") status = me ? "Waiting for the next clue…" : "You're in! Waiting for the teacher…";
+  else if (L.winner) { status = L.winner === k ? "Correct! +" + L.clue.value : nameOf(L.winner) + " got it"; mode = L.winner === k ? "win" : "idle"; }
+  else if (L.locked[k]) status = "Locked out for this clue";
+  else if (first && first === k) { status = "You're first — answer now!"; mode = "win"; }
+  else if (q.includes(k)) status = "You're #" + (q.indexOf(k) + 1) + " in line";
+  else if (S.buzzes[k] === "pending") status = "Buzzed! Waiting…";
+  else if (first) status = nameOf(first) + " rang in first";
+  else if (L.open) status = "Buzzers open!";
+  else if (L.answer != null) status = "Answer revealed";
+  else status = "Get ready…";
+  root.append(h("div", { class: "status", role: "status", "aria-live": "polite" }, status));
+  if (L && L.phase === "clue" && L.clue) {
+    root.append(h("div", { class: "pclue" }, h("span", { class: "meta" }, L.clue.cat + " · " + L.clue.value), L.clue.text));
+    if (L.answer != null) root.append(h("div", { class: "pclue", style: "background:var(--card);color:var(--fg);border:2px solid var(--gold)" }, h("span", { class: "meta", style: "color:var(--muted)" }, "Answer"), L.answer));
+  }
+  const can = canBuzz();
+  root.append(h("button", { class: "buzzer" + (mode === "win" ? " win" : ""), disabled: !can, onclick: buzz, "aria-label": "Ring in" }, mode === "win" ? "YOU!" : "BUZZ"));
+  root.append(h("div", { class: "small muted" }, can ? "Tap the button or press the space bar" : "The button lights up when your teacher opens the buzzers"));
+  if (L) {
+    const ranked = order(L).map((x) => [x, L.scores[x]]).sort((a, b) => b[1].score - a[1].score);
+    if (ranked.length) root.append(h("div", { class: "lb" }, h("h3", null, "Scoreboard"),
+      ranked.map(([x, s]) => h("div", { class: "r" + (x === k ? " me" : "") }, h("span", null, s.name), h("span", null, String(s.score))))));
+  }
+  return root;
+}
+
+/* ================= keyboard ================= */
+document.addEventListener("keydown", (e) => {
+  const tag = (e.target && e.target.tagName) || "";
+  if (tag === "INPUT" || tag === "TEXTAREA") return;
+  if (S.role === "player" && S.joined && e.code === "Space") { e.preventDefault(); buzz(); }
+  if (S.role === "host" && S.view === "game" && S.live && S.live.phase === "clue") {
+    if (e.code === "Space") { e.preventDefault(); if (S.live.answer == null && !S.live.open && !S.live.winner) openBuzzers(); }
+    if (e.key === "Escape") { e.preventDefault(); backToBoard(); }
+  }
+});
+
+initFirebase();
+</script>
+</body>
+</html>
