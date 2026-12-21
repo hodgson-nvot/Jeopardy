@@ -332,7 +332,7 @@ function parseImport(text) {
 /* ================= Firebase ================= */
 async function initFirebase() {
   let cfg = null;
-  try { cfg = (await import("./firebase-config.js")).firebaseConfig; } catch (e) {}
+  try { const mod = await import("./firebase-config.js"); cfg = mod.firebaseConfig; S.passcode = typeof mod.teacherPasscode === "string" ? mod.teacherPasscode.trim() : ""; } catch (e) {}
   S.configured = !!(cfg && cfg.apiKey && !/PASTE/i.test(cfg.apiKey) && cfg.databaseURL && !/PASTE/i.test(cfg.databaseURL));
   if (!S.configured) { render(); return; }
   try {
@@ -382,8 +382,11 @@ function queue() {
 const nameOf = (k) => (S.live && S.live.scores[k] && S.live.scores[k].name) || (S.players[k] && str(S.players[k].name, 30)) || "A player";
 
 /* ================= host ================= */
+const passTag = (p) => { let x = 5381; for (const ch of "cj:" + p) x = ((x * 33) ^ ch.charCodeAt(0)) >>> 0; return x.toString(36); };
+const needsPass = () => !!S.passcode && lsGet("cj-teacher-ok") !== passTag(S.passcode);
 async function becomeHost() {
   S.role = "host"; S.view = "home";
+  if (needsPass()) { render(); return; }
   loadBoards();
   const saved = cleanCode(lsGet("cj-host-code") || "");
   if (saved) {
@@ -540,11 +543,12 @@ function viewKey() {
   if (!S.uid) return "loading";
   if (!S.role) return "choose";
   if (S.role === "player") return S.joined ? "player" : "player-join";
+  if (needsPass()) return "pass";
   return S.view;
 }
 function render() {
   const key = viewKey();
-  if (key === lastViewKey && (key === "edit" || key === "player-join" || key === "choose")) return;
+  if (key === lastViewKey && (key === "edit" || key === "player-join" || key === "choose" || key === "pass")) return;
   lastViewKey = key;
   const y = window.scrollY;
   const focusId = document.activeElement && document.activeElement.id;
@@ -555,6 +559,7 @@ function render() {
 function build(key) {
   switch (key) {
     case "setup": return viewSetup();
+    case "pass": return viewPass();
     case "autherr": return h("div", { class: "wrap stack" }, h("h1", null, "Classroom Jeopardy"),
       h("div", { class: "notice warn" }, "Couldn't connect to Firebase (" + S.authErr + "). In the Firebase console, make sure Anonymous sign-in is turned on and your site's domain is listed under Authentication → Settings → Authorized domains."));
     case "loading": return h("div", { class: "wrap" }, h("p", { class: "muted" }, "Connecting…"));
@@ -565,6 +570,21 @@ function build(key) {
     case "game": return viewGame();
     default: return viewHome();
   }
+}
+function viewPass() {
+  const inp = h("input", { type: "password", id: "pass-input", placeholder: "Teacher passcode", autocomplete: "current-password", "aria-label": "Teacher passcode", style: "width:100%;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:12px;font-size:1.2rem;text-align:center" });
+  const err = h("div", { class: "small", style: "color:var(--bad);min-height:1.4em", role: "alert" });
+  const go = () => {
+    if (inp.value.trim() === S.passcode) { lsSet("cj-teacher-ok", passTag(S.passcode)); lastViewKey = ""; becomeHost(); }
+    else { err.textContent = "That passcode isn't right."; inp.select(); }
+  };
+  inp.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+  setTimeout(() => inp.focus(), 50);
+  return h("div", { class: "player" },
+    h("h1", null, "Teacher sign-in"),
+    h("p", { class: "muted" }, "Enter the teacher passcode to run a game."),
+    h("div", { class: "joinform stack" }, inp, err, h("button", { class: "btn primary", style: "width:100%;padding:12px;font-size:1.1rem", onclick: go }, "Continue")),
+    h("p", { class: "small muted", style: "margin-top:32px" }, "Student? Go to this site's main address and type the game code instead."));
 }
 function viewSetup() {
   return h("div", { class: "wrap stack" }, h("h1", null, "Classroom Jeopardy"),
@@ -577,8 +597,7 @@ function viewChoose() {
   return h("div", { class: "player" },
     h("h1", null, "Classroom Jeopardy"),
     h("p", { class: "muted" }, "Students: type the code shown on the board."),
-    h("div", { class: "joinform stack" }, inp, h("button", { class: "btn primary", style: "width:100%;padding:12px;font-size:1.1rem", onclick: go }, "Join game")),
-    h("p", { style: "margin-top:48px" }, h("button", { class: "btn sm ghost", onclick: () => { history.replaceState(null, "", "?host"); becomeHost(); } }, "Teacher? Host a game")));
+    h("div", { class: "joinform stack" }, inp, h("button", { class: "btn primary", style: "width:100%;padding:12px;font-size:1.1rem", onclick: go }, "Join game")));
 }
 
 /* ---------- host home ---------- */
@@ -615,7 +634,9 @@ function viewHome() {
       h("ol", { class: "steps" },
         h("li", null, "Boards are saved in this browser on this computer. Use “Export / back up” to keep a copy or move them to another computer."),
         h("li", null, "When you start a game, a join code appears. Students go to this site, type the code and their name, and get a buzzer — no accounts."),
-        h("li", null, "Answers never leave your computer until you reveal them, so students can't peek."))));
+        h("li", null, "Answers never leave your computer until you reveal them, so students can't peek.")),
+      S.passcode ? h("p", { class: "small muted", style: "margin-top:10px" }, "This computer is remembered for the teacher passcode. ",
+        h("button", { class: "btn sm", onclick: () => { lsDel("cj-teacher-ok"); lastViewKey = ""; render(); } }, "Lock this computer")) : null));
 }
 function confirmBtn(label, confirmLabel, action, cls) {
   const b = h("button", { class: cls }, label); let armed = false, t;
