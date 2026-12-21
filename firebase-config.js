@@ -10,3 +10,4 @@ export const firebaseConfig = {
   appId: "1:136846878295:web:c14839bda4bed50912a512",
   measurementId: "G-S7JRTRXENK"
 };
+export const teacherPasscode = "jimithing5"
