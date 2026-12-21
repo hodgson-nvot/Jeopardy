@@ -1,7 +1,7 @@
 // Paste your Firebase web app settings here (see README.md, step 4).
 // These values are meant to be public — your database rules keep the game safe.
 export const firebaseConfig = {
-  apiKey: "AIzaSy...",
+  apiKey: "AIzaSy...your key...",
   authDomain: "classroom-jeopardy-1234.firebaseapp.com",
   databaseURL: "https://classroom-jeopardy-1234-default-rtdb.firebaseio.com",
   projectId: "classroom-jeopardy-1234",
