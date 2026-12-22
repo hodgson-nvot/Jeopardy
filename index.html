@@ -129,6 +129,17 @@ code{background:var(--soft);padding:1px 5px;border-radius:4px}
 .lb .r.me{font-weight:700;background:var(--soft);border-radius:6px}
 .joinform{width:100%;max-width:420px;margin-top:24px}
 .joinform input{font-size:1.2rem;padding:12px;text-align:center}
+.fj-label{font-family:Anton,sans-serif;color:var(--gold);letter-spacing:.06em;font-size:clamp(1.4rem,3vw,2.2rem);text-align:center;padding-top:18px}
+.fj-cat{font-family:"Barlow Condensed",sans-serif;font-weight:700;text-transform:uppercase;font-size:clamp(2rem,6vw,4.5rem);text-align:center;padding:0 6vw;text-shadow:3px 3px 0 rgba(0,0,0,.45)}
+.fj-mid{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;padding:20px 6vw}
+.fj-name{font-family:Anton,sans-serif;font-size:clamp(2rem,6vw,4rem);color:var(--gold)}
+.fj-ans{font-family:"Barlow Condensed",sans-serif;font-weight:700;text-transform:uppercase;font-size:clamp(1.6rem,4.4vw,3.4rem);background:rgba(0,0,0,.25);border-radius:12px;padding:10px 24px;max-width:100%;overflow-wrap:anywhere}
+.fj-result{font-size:clamp(1.2rem,2.6vw,1.8rem);font-weight:700}
+.fj-stand{display:grid;gap:8px;width:min(560px,100%)}
+.fj-stand .r{display:flex;justify-content:space-between;gap:12px;background:rgba(255,255,255,.1);border-radius:10px;padding:10px 16px;font-size:1.3rem;font-weight:600}
+.fj-stand .r:first-child{background:rgba(246,198,67,.3);border:2px solid var(--gold)}
+.fj-stand .sc{font-family:Anton,sans-serif;color:var(--gold)}
+.wager-in{font-size:1.6rem;text-align:center;width:180px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:10px}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:50;font-weight:600;max-width:calc(100% - 32px)}
 @media (max-width:640px){
   h1{font-size:1.6rem}
@@ -211,15 +222,19 @@ const sfx = {
 let music = null;
 const TUNE = [64, 67, 72, 67, 69, 65, 62, 65, 67, 71, 74, 71, 72, 67, 64, 60, 64, 67, 72, 76, 74, 72, 71, 69, 67, 65, 64, 62, 60, 64, 67, 72];
 const BASS = [48, 53, 55, 48, 48, 53, 55, 48];
-function startMusic(onEnd) {
+function startMusic(onEnd, loops = 2) {
   stopMusic();
   if (muted) return;
   try {
     const c = ac(), bus = c.createGain(); bus.gain.value = 1; bus.connect(master);
     const beat = 0.24;
-    TUNE.forEach((n, i) => tone(0.05 + i * beat, N(n), beat * 0.9, "triangle", 0.2, bus));
-    BASS.forEach((n, i) => { tone(0.05 + i * beat * 4, N(n), beat * 1.8, "sine", 0.22, bus); tone(0.05 + i * beat * 4 + beat * 2, N(n + 7), beat * 1.6, "sine", 0.14, bus); });
-    const len = TUNE.length * beat + 0.4;
+    const loopLen = TUNE.length * beat;
+    for (let r = 0; r < loops; r++) {
+      const o = 0.05 + r * loopLen;
+      TUNE.forEach((n, i) => tone(o + i * beat, N(n), beat * 0.9, "triangle", 0.2, bus));
+      BASS.forEach((n, i) => { tone(o + i * beat * 4, N(n), beat * 1.8, "sine", 0.22, bus); tone(o + i * beat * 4 + beat * 2, N(n + 7), beat * 1.6, "sine", 0.14, bus); });
+    }
+    const len = loops * loopLen + 0.4;
     const t = setTimeout(() => { music = null; sfx.timesUp(); if (onEnd) onEnd(); }, len * 1000);
     music = { bus, t };
   } catch (e) {}
@@ -245,7 +260,7 @@ const S = {
   view: "home",        // host: home | edit | game
   showJoin: false,
   boards: {}, editing: null,
-  code: null, live: null, players: {}, buzzes: {}, buzzKey: null,
+  code: null, live: null, players: {}, buzzes: {}, buzzKey: null, finals: {}, myFinal: {}, manualWager: {},
   unsubs: [], buzzUnsub: null,
   connected: true,
   // player
@@ -253,13 +268,20 @@ const S = {
 };
 function freshLive(seq = 0) {
   return { title: "", boardId: null, phase: "board", used: {}, clue: null, answer: null,
-    open: false, seq, seqKey: "s" + seq, locked: {}, winner: null, scores: {}, started: Date.now() };
+    open: false, seq, seqKey: "s" + seq, locked: {}, winner: null, scores: {}, final: null, started: Date.now() };
 }
 function normLive(d) {
   d = obj(d);
   const L = freshLive(num(d.seq));
   L.title = str(d.title, 120); L.boardId = d.boardId ? str(d.boardId, 60) : null;
-  L.phase = d.phase === "clue" ? "clue" : "board";
+  L.phase = d.phase === "clue" || d.phase === "final" ? d.phase : "board";
+  if (d.final && typeof d.final === "object") {
+    const f = d.final, ord = Array.isArray(f.order) ? f.order : Object.values(obj(f.order));
+    L.final = { stage: ["wager", "clue", "reveal", "done"].includes(f.stage) ? f.stage : "wager", cat: str(f.cat, 200),
+      text: f.text == null ? null : str(f.text), answer: f.answer == null ? null : str(f.answer),
+      order: ord.map((x) => str(x, 200)), idx: num(f.idx), judged: {} };
+    for (const [k, v] of Object.entries(obj(f.judged))) L.final.judged[k] = { ok: !!obj(v).ok, wager: num(obj(v).wager), ans: str(obj(v).ans, 100) };
+  }
   L.used = obj(d.used); L.locked = obj(d.locked);
   L.seqKey = typeof d.seqKey === "string" ? d.seqKey : "s" + L.seq;
   if (d.clue && typeof d.clue === "object") L.clue = { id: str(d.clue.id, 20), cat: str(d.clue.cat, 200), value: num(d.clue.value), text: str(d.clue.text) };
@@ -283,20 +305,21 @@ function normBoard(d, id) {
   const cats = Array.isArray(d && d.cats) ? d.cats.slice(0, 6) : [];
   return { id, title: str(d && d.title, 120) || "Untitled board", updated: num(d && d.updated),
     cats: cats.map((c) => ({ name: str(c && c.name, 120),
-      clues: (Array.isArray(c && c.clues) ? c.clues.slice(0, 6) : []).map((q) => ({ v: num(q && q.v), q: str(q && q.q), a: str(q && q.a) })) })) };
+      clues: (Array.isArray(c && c.clues) ? c.clues.slice(0, 6) : []).map((q) => ({ v: num(q && q.v), q: str(q && q.q), a: str(q && q.a) })) })),
+    final: d && d.final && typeof d.final === "object" ? { cat: str(d.final.cat, 120), q: str(d.final.q), a: str(d.final.a) } : null };
 }
 function loadBoards() {
   try { const raw = JSON.parse(lsGet(LS_BOARDS) || "{}"); for (const [id, b] of Object.entries(raw)) S.boards[id] = normBoard(b, id); } catch (e) {}
 }
 function persistBoards() {
-  const o = {}; for (const [id, b] of Object.entries(S.boards)) o[id] = { title: b.title, cats: b.cats, updated: b.updated };
+  const o = {}; for (const [id, b] of Object.entries(S.boards)) o[id] = { title: b.title, cats: b.cats, final: b.final || null, updated: b.updated };
   lsSet(LS_BOARDS, JSON.stringify(o));
 }
 function saveBoard(b) { b.updated = Date.now(); S.boards[b.id] = normBoard(b, b.id); S.boards[b.id].updated = b.updated; persistBoards(); }
 function deleteBoard(id) { delete S.boards[id]; persistBoards(); }
 const rowsOf = (b) => Math.max(0, ...b.cats.map((c) => c.clues.length));
 function exportBoards() {
-  const data = { format: "classroom-jeopardy-boards", version: 1, boards: Object.values(S.boards).map((b) => ({ title: b.title, cats: b.cats })) };
+  const data = { format: "classroom-jeopardy-boards", version: 1, boards: Object.values(S.boards).map((b) => ({ title: b.title, cats: b.cats, final: b.final || null })) };
   const a = h("a", { href: URL.createObjectURL(new Blob([JSON.stringify(data, null, 1)], { type: "application/json" })), download: "my-jeopardy-boards.json" });
   document.body.append(a); a.click(); a.remove();
 }
@@ -314,7 +337,7 @@ function importBoardsFile(file) {
   r.readAsText(file);
 }
 function parseImport(text) {
-  const cats = [], byName = {};
+  const cats = [], byName = {}; let final = null;
   for (const line of text.split(/\r?\n/)) {
     if (!line.trim()) continue;
     let cols = line.split("\t"); if (cols.length < 3) cols = line.split(/\s*\|\s*/); if (cols.length < 3) continue;
@@ -322,11 +345,12 @@ function parseImport(text) {
     let v = null, q, ans;
     if (cols.length >= 4 && /^\$?\d+$/.test(a)) { v = +a.replace("$", ""); q = b; ans = c; } else { q = a; ans = b; }
     if (/^category$/i.test(cat)) continue;
+    if (/^final( jeopardy)?$/i.test(cat)) { final = cols.length >= 4 ? { cat: a, q: b, a: c || "" } : { cat: "Final Jeopardy", q: a, a: b || "" }; continue; }
     if (!byName[cat]) { if (cats.length >= 6) continue; byName[cat] = { name: cat, clues: [] }; cats.push(byName[cat]); }
     const cc = byName[cat]; if (cc.clues.length >= 6) continue;
     cc.clues.push({ v: v != null ? v : (cc.clues.length + 1) * 100, q, a: ans || "" });
   }
-  return cats;
+  return { cats, final };
 }
 
 /* ================= Firebase ================= */
@@ -406,6 +430,12 @@ function attachHost() {
   clearSubs();
   S.unsubs.push(onValue(gref("players"), (s) => { S.players = obj(s.val()); syncPlayers(); softRender(); }));
   watchBuzzes(S.live.seqKey);
+  if (S.live.phase === "final") watchFinals();
+}
+function watchFinals() {
+  if (S.finalsUnsub) return;
+  S.finalsUnsub = onValue(ref(S.db, "finals/" + S.code), (s) => { S.finals = obj(s.val()); softRender(); });
+  S.unsubs.push(() => { if (S.finalsUnsub) S.finalsUnsub(); S.finalsUnsub = null; });
 }
 async function newCode() {
   for (let i = 0; i < 8; i++) {
@@ -450,7 +480,7 @@ async function startGame(boardId) {
   S.view = "game"; S.showJoin = true; render();
 }
 async function endGame() {
-  try { if (S.code) await remove(ref(S.db, "games/" + S.code)); } catch (e) {}
+  try { if (S.code) { await remove(ref(S.db, "finals/" + S.code)); await remove(ref(S.db, "games/" + S.code)); } } catch (e) {}
   clearSubs(); lsDel("cj-host-code");
   S.code = null; S.live = null; S.players = {}; S.buzzes = {}; S.view = "home"; render();
 }
@@ -482,6 +512,46 @@ function backToBoard() {
   mutate((L) => { if (L.clue) L.used[L.clue.id] = true; L.phase = "board"; L.clue = null; L.answer = null; L.open = false; L.locked = {}; L.winner = null; });
 }
 function cancelClue() { stopMusic(); mutate((L) => { L.phase = "board"; L.clue = null; L.answer = null; L.open = false; L.locked = {}; L.winner = null; }); }
+/* ---------- Final Jeopardy (host) ---------- */
+const boardFinal = () => { const b = currentBoard(); return b && b.final && b.final.q ? b.final : null; };
+const maxWager = (k) => Math.max(0, num(S.live.scores[k] && S.live.scores[k].score));
+async function startFinal() {
+  const f = boardFinal(); if (!f) return;
+  stopMusic();
+  try { await remove(ref(S.db, "finals/" + S.code)); } catch (e) {}
+  S.finals = {}; S.manualWager = {};
+  mutate((L) => { L.phase = "final"; L.clue = null; L.answer = null; L.open = false;
+    L.final = { stage: "wager", cat: f.cat || "Final Jeopardy", text: null, answer: null, order: [], idx: 0, judged: {} }; });
+  watchFinals(); sfx.select();
+}
+function finalShowClue() {
+  const f = boardFinal(); if (!f) return;
+  mutate((L) => { L.final.stage = "clue"; L.final.text = f.q; });
+  sfx.select(); setTimeout(() => startMusic(() => softRender(), 4), 700);
+}
+function finalLock() {
+  stopMusic();
+  mutate((L) => {
+    L.final.order = order(L).sort((a, b) => (L.scores[a].score - L.scores[b].score) || L.scores[a].name.localeCompare(L.scores[b].name));
+    L.final.idx = 0; L.final.stage = L.final.order.length ? "reveal" : "done";
+  });
+}
+function finalWagerOf(k) {
+  const s = S.live.scores[k]; if (!s) return 0;
+  const raw = s.manual ? num(S.manualWager && S.manualWager[k]) : num(obj(S.finals[k]).wager);
+  return Math.min(Math.max(0, Math.round(raw)), maxWager(k));
+}
+function finalJudge(k, ok) {
+  const w = finalWagerOf(k), ans = str(obj(S.finals[k]).answer, 100);
+  mutate((L) => { if (L.scores[k]) L.scores[k].score += ok ? w : -w; L.final.judged[k] = { ok, wager: w, ans }; });
+  ok ? sfx.correct() : sfx.wrong();
+}
+function finalNext() {
+  mutate((L) => { L.final.idx += 1; if (L.final.idx >= L.final.order.length) { L.final.stage = "done"; if (L.final.answer == null) L.final.answer = (boardFinal() || {}).a || ""; } });
+  if (S.live.final.stage === "done") setTimeout(() => sfx.correct(), 150);
+}
+function finalShowAnswer() { mutate((L) => { L.final.answer = (boardFinal() || {}).a || ""; }); }
+function finalExit() { stopMusic(); mutate((L) => { L.phase = "board"; L.final = null; }); }
 function adjust(k, d) { mutate((L) => { if (L.scores[k]) L.scores[k].score += d; }); }
 function addTeam(name) {
   name = name.trim().slice(0, 30); if (!name) return;
@@ -512,9 +582,13 @@ async function joinGame(code, name) {
       S.live = normLive(s.val()); S.liveLoaded = true;
       if (prev && S.live.winner === S.uid && prev.winner !== S.uid) sfx.correct();
       if (prev && S.live.locked[S.uid] && !prev.locked[S.uid]) sfx.wrong();
+      const pj = prev && prev.final && prev.final.judged[S.uid], nj = S.live.final && S.live.final.judged[S.uid];
+      if (nj && !pj) nj.ok ? sfx.correct() : sfx.wrong();
+      if (!S.live.final) { S.fwDraft = null; S.faDraft = null; }
       if (S.live.seqKey !== S.buzzKey) watchBuzzes(S.live.seqKey);
       render();
     }));
+    S.unsubs.push(onValue(ref(S.db, "finals/" + code + "/" + S.uid), (s) => { S.myFinal = obj(s.val()); softRender(); }));
     S.unsubs.push(onValue(ref(S.db, ".info/connected"), (s) => {
       if (s.val() && S.joined) set(gref("players", S.uid, "online"), true).catch(() => {});
     }));
@@ -623,7 +697,7 @@ function viewHome() {
     boards.length === 0 ? h("div", { class: "card muted" }, "No boards yet. Click “New board”, or “Import boards file” to load a saved set (like my-boards.json).") :
     h("div", { class: "grid-boards" }, boards.map((b) => h("div", { class: "card board-card" },
       h("h3", null, b.title),
-      h("div", { class: "cats" }, b.cats.map((c) => c.name || "—").join(" · ")),
+      h("div", { class: "cats" }, b.cats.map((c) => c.name || "—").join(" · ") + (b.final && b.final.q ? "  ·  + Final Jeopardy" : "")),
       h("div", { class: "row" },
         h("button", { class: "btn primary sm", onclick: () => startGame(b.id) }, L ? "Play (same players, new scores)" : "Play"),
         h("button", { class: "btn sm", onclick: () => editBoard(b) }, "Edit"),
@@ -673,6 +747,7 @@ function viewEdit() {
           h("textarea", { rows: "3", oninput: (e) => { q.q = e.target.value; } }, q.q),
           h("label", null, "Answer (only you see it)"),
           h("input", { type: "text", value: q.a, oninput: (e) => { q.a = e.target.value; } })))))),
+      finalEditor(B),
       importBox(B, redraw),
     ];
   }
@@ -688,17 +763,33 @@ function viewEdit() {
   redraw();
   return root;
 }
+function finalEditor(B) {
+  if (!B.final) B.final = { cat: "", q: "", a: "" };
+  const F = B.final;
+  return h("section", { class: "card cat-sec" },
+    h("h2", null, "Final Jeopardy"),
+    h("p", { class: "muted small", style: "margin:4px 0 0" }, "Optional. Played after the board: students see the category, wager some of their points, then type their answer on their laptops."),
+    h("div", { class: "clue-card", style: "margin-top:10px" },
+      h("label", null, "Category"),
+      h("input", { type: "text", value: F.cat, placeholder: "e.g. Holiday History", oninput: (e) => { F.cat = e.target.value; } }),
+      h("label", null, "Clue"),
+      h("textarea", { rows: "3", oninput: (e) => { F.q = e.target.value; } }, F.q),
+      h("label", null, "Answer (only you see it)"),
+      h("input", { type: "text", value: F.a, oninput: (e) => { F.a = e.target.value; } })));
+}
 function importBox(B, redraw) {
   const ta = h("textarea", { rows: "6", placeholder: "Category\tClue\tAnswer" });
   return h("details", { class: "card", style: "margin-top:18px" },
     h("summary", { style: "cursor:pointer;font-weight:700" }, "Paste from a spreadsheet"),
-    h("p", { class: "muted small" }, "Copy three columns from Google Sheets or Excel — Category, Clue, Answer — and paste them below (one clue per row, easiest first). Add a points column after Category for custom values. This replaces the board above."),
+    h("p", { class: "muted small" }, "Copy three columns from Google Sheets or Excel — Category, Clue, Answer — and paste them below (one clue per row, easiest first). Add a points column after Category for custom values. For Final Jeopardy, add a row that starts with “Final”, then the category, clue, and answer. This replaces the board above."),
     ta,
     h("div", { class: "row", style: "margin-top:8px" },
       h("button", { class: "btn primary sm", onclick: () => {
-        const cats = parseImport(ta.value);
-        if (!cats.length) { toast("Nothing to import — check that the columns are tab-separated."); return; }
-        B.cats = cats; ta.value = ""; redraw(); toast("Imported " + cats.length + " categories");
+        const r = parseImport(ta.value);
+        if (!r.cats.length && !r.final) { toast("Nothing to import — check that the columns are tab-separated."); return; }
+        if (r.cats.length) B.cats = r.cats;
+        if (r.final) B.final = r.final;
+        ta.value = ""; redraw(); toast("Imported " + r.cats.length + " categories" + (r.final ? " + Final Jeopardy" : ""));
       } }, "Replace board with pasted rows")));
 }
 
@@ -716,6 +807,7 @@ function viewGame() {
       h("span", null, "Join code ", h("span", { class: "joincode", style: "font-size:1.4rem" }, S.code)),
       h("span", { class: "pill" }, h("span", { class: "dot " + (S.connected ? "on" : "off") }), nOnline + " connected"),
       muteBtn("btn sm"),
+      boardFinal() && L.phase === "board" ? h("button", { class: "btn sm", style: "border-color:var(--gold);color:var(--gold)", onclick: startFinal }, "Final Jeopardy ▶") : null,
       h("button", { class: "btn sm", onclick: () => { S.showJoin = true; render(); } }, "Show join screen"),
       h("button", { class: "btn sm", onclick: () => { S.view = "home"; render(); } }, "Home"))));
   if (!b) { root.append(h("div", { style: "padding:24px" }, "This game's board isn't on this computer. Go Home and start a new game.")); return root; }
@@ -730,6 +822,7 @@ function viewGame() {
   });
   root.append(grid, scoreBar());
   if (L.phase === "clue" && L.clue) root.append(clueOverlay());
+  else if (L.phase === "final" && L.final) root.append(finalOverlay());
   else if (S.showJoin) root.append(joinOverlay());
   return root;
 }
@@ -804,6 +897,65 @@ function clueOverlay() {
   return ov;
 }
 
+function standings(L) {
+  return order(L).sort((a, b) => L.scores[b].score - L.scores[a].score).map((k) => [k, L.scores[k]]);
+}
+function finalOverlay() {
+  const L = S.live, F = L.final;
+  const ov = h("div", { class: "overlay", role: "dialog", "aria-label": "Final Jeopardy" });
+  const laptopKeys = order(L).filter((k) => !L.scores[k].manual);
+  const btn = (label, fn, cls = "btn") => h("button", { class: cls, onclick: fn }, label);
+  const ctr = h("div", { class: "controls" });
+  let mid;
+  if (F.stage === "wager" || F.stage === "clue") {
+    const field = F.stage === "wager" ? "wager" : "answer";
+    const need = F.stage === "wager" ? laptopKeys.filter((k) => maxWager(k) > 0) : laptopKeys;
+    const nIn = need.filter((k) => S.finals[k] && S.finals[k][field] != null && S.finals[k][field] !== "").length;
+    ov.append(h("div", { class: "fj-label" }, "FINAL JEOPARDY"), h("div", { class: "fj-cat", style: F.stage === "clue" ? "font-size:clamp(1.2rem,2.6vw,2rem);opacity:.85" : "" }, F.cat));
+    mid = h("div", { class: "fj-mid" },
+      F.stage === "clue" ? h("div", { class: "cluetext", style: "flex:none;padding:0" }, F.text) : h("div", { style: "font-size:1.4rem;opacity:.9" }, "Make your wager on your laptop — up to your current score."),
+      h("div", { style: "font-size:1.2rem;font-weight:700" }, nIn + " of " + need.length + (F.stage === "wager" ? " wagers in" : " answers in")));
+    ctr.append(h("div", { class: "spread" },
+      h("div", { class: "buzzstate" }, F.stage === "wager" ? "Waiting for wagers…" : "Students are typing their answers…"),
+      h("div", { class: "row" },
+        F.stage === "wager" ? btn("Show the clue", finalShowClue, "btn primary") : null,
+        F.stage === "clue" ? btn(music ? "■ Stop music" : "♪ Thinking music (30 s)", () => { if (music) stopMusic(); else startMusic(() => softRender(), 4); render(); }) : null,
+        F.stage === "clue" ? btn("Lock answers & reveal", finalLock, "btn primary") : null,
+        btn("Exit Final Jeopardy", finalExit))));
+    const manual = order(L).filter((k) => L.scores[k].manual);
+    if (F.stage === "wager" && manual.length) ctr.append(h("div", { class: "row", style: "margin-top:10px" },
+      h("span", null, "Teams without laptops — wager:"),
+      manual.map((k) => h("label", { class: "row", style: "gap:6px" }, L.scores[k].name,
+        h("input", { type: "number", id: "mw-" + k, min: "0", max: String(maxWager(k)), value: String(num(S.manualWager && S.manualWager[k])), style: "width:90px;color:#1a1a1a", oninput: (e) => { S.manualWager = S.manualWager || {}; S.manualWager[k] = num(e.target.value); } })))));
+  } else if (F.stage === "reveal") {
+    const k = F.order[F.idx], s = L.scores[k], j = F.judged[k];
+    const ans = j ? j.ans : str(obj(S.finals[k]).answer, 100);
+    ov.append(h("div", { class: "fj-label" }, "FINAL JEOPARDY · " + (F.idx + 1) + " of " + F.order.length), h("div", { class: "cluetext", style: "flex:none;padding:6px 6vw;font-size:clamp(1rem,2.2vw,1.6rem)" }, F.text));
+    mid = h("div", { class: "fj-mid" },
+      h("div", { class: "fj-name" }, s ? s.name : "Player"),
+      h("div", { class: "fj-ans" }, s && s.manual ? "(answer out loud)" : ans || "(no answer)"),
+      j ? h("div", { class: "fj-result", style: "color:" + (j.ok ? "#7ee2a6" : "#ff9a9a") }, (j.ok ? "✓ Correct! +" : "✗ Wrong. −") + j.wager + "   →   " + s.score + " points") : h("div", { style: "opacity:.8" }, "Current score: " + (s ? s.score : 0)));
+    if (F.answer != null) ov.append(h("div", { class: "answerbox" }, h("span", { class: "lbl" }, "Correct answer"), F.answer || "(no answer entered)"));
+    ctr.append(h("div", { class: "spread" },
+      h("div", { class: "buzzstate" }, j ? "Wager was " + j.wager : "Is this answer correct?"),
+      h("div", { class: "row" },
+        !j ? btn("✓ Correct", () => finalJudge(k, true), "btn good") : null,
+        !j ? btn("✗ Wrong", () => finalJudge(k, false), "btn bad") : null,
+        F.answer == null ? btn("Show correct answer", finalShowAnswer) : null,
+        j ? btn(F.idx + 1 < F.order.length ? "Next player →" : "Final standings 🏆", finalNext, "btn primary") : null)));
+  } else {
+    const st = standings(L);
+    ov.append(h("div", { class: "fj-label" }, "FINAL STANDINGS"));
+    mid = h("div", { class: "fj-mid" },
+      st.length ? h("div", { class: "fj-name" }, "🏆 " + st[0][1].name + " wins!") : null,
+      F.answer != null ? h("div", { style: "opacity:.9" }, "Final Jeopardy answer: ", h("b", null, F.answer)) : null,
+      h("div", { class: "fj-stand" }, st.map(([x, s], i) => h("div", { class: "r" }, h("span", null, (i + 1) + ". " + s.name), h("span", { class: "sc" }, String(s.score))))));
+    ctr.append(h("div", { class: "row", style: "justify-content:flex-end" }, btn("Back to board", finalExit), btn("Home", () => { S.view = "home"; render(); }, "btn primary")));
+  }
+  ov.append(mid, ctr);
+  return ov;
+}
+
 /* ---------- player ---------- */
 function viewJoin() {
   const codeIn = h("input", { type: "text", id: "join-code", value: S.joinCode, maxlength: "6", placeholder: "Game code", autocomplete: "off", "aria-label": "Game code", style: "text-transform:uppercase;letter-spacing:.15em" });
@@ -817,6 +969,47 @@ function viewJoin() {
     S.gameMissing ? h("div", { class: "notice warn", style: "max-width:460px;text-align:left" }, "No game with that code is running. Check the code on the board.") : null,
     h("div", { class: "joinform stack" }, codeIn, nameIn, h("button", { class: "btn primary", style: "width:100%;padding:12px;font-size:1.1rem", onclick: go }, "Join game")));
 }
+function playerFinal(L, me) {
+  const F = L.final, k = S.uid, mine = S.myFinal || {};
+  const box = h("div", { style: "width:100%;max-width:560px;display:flex;flex-direction:column;align-items:center;gap:12px" });
+  box.append(h("div", { class: "pclue", style: "width:100%" }, h("span", { class: "meta" }, "FINAL JEOPARDY"), F.cat));
+  const save = (field, val) => set(ref(S.db, "finals/" + S.code + "/" + k + "/" + field), val)
+    .then(() => toast(field === "wager" ? "Wager locked in" : "Answer saved"))
+    .catch(() => toast("Too late — that part is closed."));
+  if (!me) box.append(h("div", { class: "status" }, "Watch the board — Final Jeopardy is underway!"));
+  else if (F.stage === "wager") {
+    const max = Math.max(0, me.score);
+    box.append(h("div", { class: "status" }, "How much will you wager?"));
+    if (max === 0) box.append(h("p", { class: "muted" }, "Your score is 0 or less, so your wager is 0 — but you can still answer!"));
+    else {
+      const inp = h("input", { type: "number", id: "fw-input", class: "wager-in", min: "0", max: String(max), step: "1", inputmode: "numeric", value: S.fwDraft != null ? S.fwDraft : (mine.wager != null ? String(mine.wager) : ""), oninput: (e) => { S.fwDraft = e.target.value; } });
+      const go = () => { const w = Math.round(num(inp.value, -1)); if (w < 0 || w > max || inp.value === "") { toast("Pick a number from 0 to " + max + "."); return; } S.fwDraft = String(w); save("wager", w); };
+      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+      box.append(h("div", { class: "muted" }, "You can bet anything from 0 to " + max + "."), inp,
+        h("button", { class: "btn primary", style: "padding:12px 22px;font-size:1.1rem", onclick: go }, mine.wager != null ? "Change wager" : "Lock in wager"),
+        mine.wager != null ? h("div", { style: "font-weight:700" }, "✓ Your wager: " + mine.wager) : null);
+    }
+  } else if (F.stage === "clue") {
+    box.append(h("div", { class: "pclue", style: "width:100%;background:var(--board)" }, F.text));
+    const inp = h("input", { type: "text", id: "fa-input", maxlength: "100", placeholder: "Type your answer", value: S.faDraft != null ? S.faDraft : (mine.answer || ""), style: "font-size:1.2rem;padding:12px;text-align:center", oninput: (e) => { S.faDraft = e.target.value; } });
+    const go = () => { const a = inp.value.trim().slice(0, 100); if (!a) { toast("Type an answer first."); return; } S.faDraft = a; save("answer", a); };
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") go(); });
+    box.append(h("div", { class: "status" }, "Type your answer!"), inp,
+      h("button", { class: "btn primary", style: "padding:12px 22px;font-size:1.1rem", onclick: go }, mine.answer ? "Update answer" : "Submit answer"),
+      mine.answer ? h("div", { style: "font-weight:700" }, "✓ Saved: " + mine.answer) : null,
+      h("div", { class: "small muted" }, "You can change it until your teacher locks answers."));
+  } else if (F.stage === "reveal") {
+    const j = F.judged[k];
+    box.append(h("div", { class: "pclue", style: "width:100%;background:var(--board)" }, F.text));
+    box.append(h("div", { class: "status" }, j ? (j.ok ? "Correct! +" + j.wager : "Not quite. −" + j.wager) : "Answers are locked — watch the board!"));
+    if (mine.answer) box.append(h("div", { class: "muted" }, "Your answer: " + mine.answer));
+  } else {
+    const st = standings(L), rank = st.findIndex(([x]) => x === k) + 1;
+    box.append(h("div", { class: "status" }, st.length && st[0][0] === k ? "🏆 You won!" : "Game over! You finished #" + rank));
+    if (F.answer != null) box.append(h("div", { class: "muted" }, "Correct answer: " + F.answer));
+  }
+  return box;
+}
 function viewPlayer() {
   const L = S.live, k = S.uid, me = L && L.scores[k];
   const root = h("div", { class: "player" });
@@ -826,6 +1019,13 @@ function viewPlayer() {
       h("span", { class: "pill" }, h("span", { class: "dot " + (S.connected ? "on" : "off") }), S.connected ? "Connected · " + S.code : "Reconnecting…"),
       muteBtn("btn sm ghost"),
       h("button", { class: "btn sm ghost", onclick: () => { S.joined = false; clearSubs(); lastViewKey = ""; render(); } }, "Change name"))));
+  if (L && L.phase === "final" && L.final) {
+    root.append(playerFinal(L, me));
+    const ranked = standings(L);
+    if (ranked.length) root.append(h("div", { class: "lb" }, h("h3", null, "Scoreboard"),
+      ranked.map(([x, s]) => h("div", { class: "r" + (x === k ? " me" : "") }, h("span", null, s.name), h("span", null, String(s.score))))));
+    return root;
+  }
   const q = queue(), first = q[0];
   let status, mode = "idle";
   if (!S.liveLoaded) status = "Connecting to the game…";
