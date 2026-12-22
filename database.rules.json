@@ -22,6 +22,26 @@
           }
         }
       }
+    },
+    "finals": {
+      "$code": {
+        ".read": "auth != null && root.child('games').child($code).child('host').val() === auth.uid",
+        ".write": "auth != null && root.child('games').child($code).child('host').val() === auth.uid",
+        "$uid": {
+          ".read": "auth != null && auth.uid === $uid",
+          "wager": {
+            ".write": "auth != null && auth.uid === $uid && root.child('games').child($code).child('state').child('final').child('stage').val() === 'wager'",
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= root.child('games').child($code).child('state').child('scores').child($uid).child('score').val()"
+          },
+          "answer": {
+            ".write": "auth != null && auth.uid === $uid && root.child('games').child($code).child('state').child('final').child('stage').val() === 'clue'",
+            ".validate": "newData.isString() && newData.val().length <= 100"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      }
     }
   }
 }
