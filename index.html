@@ -140,6 +140,11 @@ code{background:var(--soft);padding:1px 5px;border-radius:4px}
 .fj-stand .r:first-child{background:rgba(246,198,67,.3);border:2px solid var(--gold)}
 .fj-stand .sc{font-family:Anton,sans-serif;color:var(--gold)}
 .wager-in{font-size:1.6rem;text-align:center;width:180px;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:10px}
+.dd-banner{font-family:Anton,sans-serif;color:var(--gold);font-size:clamp(3rem,11vw,8rem);line-height:1;text-align:center;text-shadow:4px 4px 0 rgba(0,0,0,.5);animation:ddpop .6s ease-out}
+@keyframes ddpop{0%{transform:scale(.2) rotate(-8deg);opacity:0}70%{transform:scale(1.08)}100%{transform:scale(1)}}
+.dd-pick{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.dd-pick button{background:rgba(255,255,255,.1);border:2px solid rgba(255,255,255,.3);color:#fff;border-radius:10px;padding:8px 14px;font-weight:600}
+.dd-pick button.on{background:var(--gold);border-color:var(--gold);color:#1a1a1a}
 .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:50;font-weight:600;max-width:calc(100% - 32px)}
 @media (max-width:640px){
   h1{font-size:1.6rem}
@@ -216,6 +221,11 @@ const sfx = {
   correct() { this.play(() => { [72, 76, 79].forEach((n, i) => tone(i * 0.09, N(n), 0.25, "triangle", 0.28)); [84, 88, 91].forEach((n) => tone(0.27, N(n), 0.7, "triangle", 0.18)); tone(0.27, N(60), 0.7, "sine", 0.2); }); },
   wrong() { this.play(() => { tone(0, 110, 0.7, "sawtooth", 0.18); tone(0, 116, 0.7, "sawtooth", 0.14); tone(0, 55, 0.7, "square", 0.1); }); },
   timesUp() { this.play(() => { [76, 72, 67].forEach((n, i) => tone(i * 0.32, N(n), 0.3, "square", 0.12)); }); },
+  dailyDouble() { this.play(() => {
+    for (let i = 0; i < 14; i++) tone(i * 0.035, N(60 + i * 2), 0.08, "square", 0.07);
+    [72, 76, 79, 84].forEach((n) => tone(0.55, N(n), 1.1, "triangle", 0.18));
+    tone(0.55, N(48), 1.1, "sine", 0.25);
+  }); },
   mine() { this.play(() => { tone(0, N(79), 0.15, "triangle", 0.25); tone(0.12, N(86), 0.3, "triangle", 0.25); }); },
 };
 /* original "thinking" music: a light, bouncy 16-beat tune played twice (~15 s) */
@@ -284,7 +294,12 @@ function normLive(d) {
   }
   L.used = obj(d.used); L.locked = obj(d.locked);
   L.seqKey = typeof d.seqKey === "string" ? d.seqKey : "s" + L.seq;
-  if (d.clue && typeof d.clue === "object") L.clue = { id: str(d.clue.id, 20), cat: str(d.clue.cat, 200), value: num(d.clue.value), text: str(d.clue.text) };
+  if (d.clue && typeof d.clue === "object") {
+    L.clue = { id: str(d.clue.id, 20), cat: str(d.clue.cat, 200), value: num(d.clue.value), text: str(d.clue.text) };
+    const dd = d.clue.dd;
+    if (dd && typeof dd === "object") L.clue.dd = { stage: dd.stage === "clue" ? "clue" : "pick", player: dd.player ? str(dd.player, 200) : null, wager: dd.wager == null ? null : num(dd.wager) };
+  }
+  L.lastCorrect = d.lastCorrect ? str(d.lastCorrect, 200) : null;
   L.answer = d.answer == null ? null : str(d.answer);
   L.open = !!d.open;
   L.winner = d.winner ? str(d.winner, 200) : null;
@@ -420,7 +435,7 @@ async function becomeHost() {
       if (hostSnap.val() === S.uid) {
         const st = await get(gref("state"));
         S.live = st.exists() ? normLive(st.val()) : null;
-        if (S.live) attachHost();
+        if (S.live) { attachHost(); loadDailyDoubles(); }
       } else { S.code = null; lsDel("cj-host-code"); }
     } catch (e) { S.code = null; }
   }
@@ -474,6 +489,7 @@ async function startGame(boardId) {
   const prev = S.live;
   const L = freshLive(prev ? prev.seq + 1 : 1);
   L.title = b.title; L.boardId = b.id;
+  pickDailyDoubles(b, L.started);
   if (prev) for (const [k, s] of Object.entries(prev.scores)) L.scores[k] = { ...s, score: 0 };
   S.live = L;
   attachHost(); syncPlayers(); await pushLive();
@@ -485,7 +501,48 @@ async function endGame() {
   S.code = null; S.live = null; S.players = {}; S.buzzes = {}; S.view = "home"; render();
 }
 const currentBoard = () => (S.live && S.boards[S.live.boardId]) || null;
+/* ---------- Daily Doubles: positions kept only on the teacher's computer ---------- */
+function pickDailyDoubles(b, gameKey) {
+  const rows = rowsOf(b), cells = [];
+  b.cats.forEach((c, ci) => c.clues.forEach((cl, ri) => { if (cl && (ri > 0 || rows < 2)) cells.push({ id: ci + "-" + ri, ci }); }));
+  const pick = [];
+  while (pick.length < 2 && cells.length) {
+    const i = Math.floor(Math.random() * cells.length), cell = cells.splice(i, 1)[0];
+    if (pick.length && pick[0].ci === cell.ci && cells.some((x) => x.ci !== cell.ci)) continue; // prefer two different categories
+    pick.push(cell);
+  }
+  S.ddIds = pick.map((x) => x.id);
+  lsSet("cj-dd-" + gameKey, JSON.stringify(S.ddIds));
+}
+function loadDailyDoubles() {
+  try { S.ddIds = JSON.parse(lsGet("cj-dd-" + S.live.started) || "[]"); } catch (e) { S.ddIds = []; }
+}
+const boardMax = () => { const b = currentBoard(); return b ? Math.max(0, ...b.cats.flatMap((c) => c.clues.map((x) => num(x.v)))) : 0; };
+const ddMax = (k) => Math.max(num(S.live.scores[k] && S.live.scores[k].score), boardMax());
+function ddChoose(k) { mutate((L) => { L.clue.dd.player = k; }); S.ddWager = ""; }
+function ddShowClue() {
+  const L = S.live, dd = L.clue.dd, k = dd.player; if (!k) { toast("Pick who's playing the Daily Double."); return; }
+  const w = Math.round(num(S.ddWager, -1));
+  if (S.ddWager === "" || w < 5 || w > ddMax(k)) { toast("Wager must be from 5 to " + ddMax(k) + "."); return; }
+  const b = currentBoard(), [ci, ri] = L.clue.id.split("-").map(Number), cl = b.cats[ci].clues[ri];
+  mutate((L) => { L.clue.dd.wager = w; L.clue.dd.stage = "clue"; L.clue.text = cl.q; });
+  sfx.select();
+}
+function ddJudge(ok) {
+  const L = S.live, dd = L.clue.dd, k = dd.player;
+  mutate((L) => { if (L.scores[k]) L.scores[k].score += ok ? dd.wager : -dd.wager; L.answer = clueAnswer();
+    if (ok) { L.winner = k; L.lastCorrect = k; } else L.locked[k] = true; });
+  stopMusic(); ok ? sfx.correct() : sfx.wrong();
+}
 function openClue(ci, ri) {
+  if ((S.ddIds || []).includes(ci + "-" + ri)) {
+    const b = currentBoard(), cat = b && b.cats[ci], cl = cat && cat.clues[ri]; if (!cl) return;
+    S.ddWager = "";
+    mutate((L) => { L.phase = "clue"; L.clue = { id: ci + "-" + ri, cat: cat.name, value: cl.v, text: "", dd: { stage: "pick", player: L.lastCorrect && L.scores[L.lastCorrect] ? L.lastCorrect : null, wager: null } };
+      L.answer = null; L.open = false; L.locked = {}; L.winner = null; L.seq += 1; L.seqKey = "s" + L.seq; });
+    sfx.dailyDouble();
+    return;
+  }
   const b = currentBoard(); const cat = b && b.cats[ci], cl = cat && cat.clues[ri]; if (!cl) return;
   mutate((L) => { L.phase = "clue"; L.clue = { id: ci + "-" + ri, cat: cat.name, value: cl.v, text: cl.q };
     L.answer = null; L.open = false; L.locked = {}; L.winner = null; L.seq += 1; L.seqKey = "s" + L.seq; });
@@ -499,7 +556,7 @@ function clueAnswer() {
 function openBuzzers() { mutate((L) => { L.seq += 1; L.seqKey = "s" + L.seq; L.open = true; L.winner = null; }); sfx.open(); }
 function closeBuzzers() { mutate((L) => { L.open = false; }); }
 function markCorrect(k) {
-  mutate((L) => { if (L.scores[k]) L.scores[k].score += L.clue ? L.clue.value : 0; L.winner = k; L.open = false; L.answer = clueAnswer(); });
+  mutate((L) => { if (L.scores[k]) L.scores[k].score += L.clue ? L.clue.value : 0; L.winner = k; L.lastCorrect = k; L.open = false; L.answer = clueAnswer(); });
   stopMusic(); sfx.correct();
 }
 function markWrong(k) {
@@ -598,7 +655,7 @@ async function joinGame(code, name) {
 }
 function canBuzz() {
   const L = S.live;
-  return !!(L && S.joined && L.phase === "clue" && L.open && !L.locked[S.uid] && !(S.uid in S.buzzes) && !L.winner);
+  return !!(L && S.joined && L.phase === "clue" && !(L.clue && L.clue.dd) && L.open && !L.locked[S.uid] && !(S.uid in S.buzzes) && !L.winner);
 }
 function buzz() {
   if (!canBuzz()) return;
@@ -857,8 +914,44 @@ function scoreBar() {
   bar.append(h("div", { class: "row", style: "margin-left:auto" }, inp, h("button", { class: "btn sm", onclick: add }, "Add")));
   return bar;
 }
+function ddOverlay() {
+  const L = S.live, c = L.clue, dd = c.dd;
+  const ov = h("div", { class: "overlay", role: "dialog", "aria-label": "Daily Double" });
+  ov.append(h("div", { class: "ohead" }, h("span", null, c.cat), h("span", { class: "val" }, "DAILY DOUBLE")));
+  const ctr = h("div", { class: "controls" });
+  if (dd.stage === "pick") {
+    const k = dd.player;
+    const wIn = h("input", { type: "number", id: "dd-wager", min: "5", max: k ? String(ddMax(k)) : "", value: S.ddWager || "", placeholder: "Wager", style: "width:130px;font-size:1.3rem;padding:8px;border-radius:8px;border:0;color:#1a1a1a;text-align:center", oninput: (e) => { S.ddWager = e.target.value; } });
+    wIn.addEventListener("keydown", (e) => { if (e.key === "Enter") ddShowClue(); });
+    ov.append(h("div", { class: "fj-mid" },
+      h("div", { class: "dd-banner" }, "DAILY DOUBLE!"),
+      h("div", { style: "font-size:1.3rem;opacity:.9" }, "Who's playing it?"),
+      h("div", { class: "dd-pick" }, order(L).map((x) => h("button", { class: x === k ? "on" : "", onclick: () => ddChoose(x) }, L.scores[x].name + " (" + L.scores[x].score + ")"))),
+      k ? h("div", { class: "row", style: "justify-content:center" }, h("span", { style: "font-size:1.2rem" }, nameOf(k) + "'s wager (5 to " + ddMax(k) + "):"), wIn) : null));
+    ctr.append(h("div", { class: "spread" },
+      h("div", { class: "buzzstate" }, k ? "Only " + nameOf(k) + " answers — no buzzers." : "Pick the player (e.g. whoever got the last one right)."),
+      h("div", { class: "row" },
+        h("button", { class: "btn primary", disabled: !k, onclick: ddShowClue }, "Show the clue"),
+        h("button", { class: "btn", onclick: cancelClue, title: "Close without playing — it stays on the board" }, "Cancel"))));
+  } else {
+    ov.append(h("div", { class: "cluetext" }, c.text));
+    if (L.answer != null) ov.append(h("div", { class: "answerbox" }, h("span", { class: "lbl" }, "Answer"), L.answer || "(no answer entered)"));
+    const done = L.winner || Object.keys(L.locked).length;
+    const state = L.winner ? "✓ " + nameOf(dd.player) + " wins " + dd.wager + "!" : L.locked[dd.player] ? "✗ " + nameOf(dd.player) + " loses " + dd.wager + "." : nameOf(dd.player) + " wagered " + dd.wager + " — waiting for their answer";
+    ctr.append(h("div", { class: "spread" },
+      h("div", { class: "buzzstate" }, state),
+      h("div", { class: "row" },
+        !done ? h("button", { class: "btn good", onclick: () => ddJudge(true) }, "✓ Correct") : null,
+        !done ? h("button", { class: "btn bad", onclick: () => ddJudge(false) }, "✗ Wrong") : null,
+        !done ? h("button", { class: "btn", onclick: () => { if (music) stopMusic(); else startMusic(() => softRender()); render(); } }, music ? "■ Stop music" : "♪ Thinking music") : null,
+        h("button", { class: "btn primary", onclick: backToBoard }, "Back to board (Esc)"))));
+  }
+  ov.append(ctr);
+  return ov;
+}
 function clueOverlay() {
   const L = S.live, c = L.clue, q = queue();
+  if (c.dd) return ddOverlay();
   const ov = h("div", { class: "overlay", role: "dialog", "aria-label": "Clue" });
   ov.append(h("div", { class: "ohead" }, h("span", null, c.cat), h("span", { class: "val" }, String(c.value))));
   ov.append(h("div", { class: "cluetext" }, c.text || "(No clue text — edit this board to add one.)"));
@@ -1031,6 +1124,14 @@ function viewPlayer() {
   if (!S.liveLoaded) status = "Connecting to the game…";
   else if (!L) status = "This game has ended.";
   else if (L.phase !== "clue") status = me ? "Waiting for the next clue…" : "You're in! Waiting for the teacher…";
+  else if (L.clue.dd) {
+    const dd = L.clue.dd, mineDD = dd.player === k;
+    if (L.winner) { status = mineDD ? "Daily Double! +" + dd.wager : nameOf(dd.player) + " won the Daily Double"; mode = mineDD ? "win" : "idle"; }
+    else if (L.locked[dd.player]) status = mineDD ? "Not this time. −" + dd.wager : nameOf(dd.player) + " missed the Daily Double";
+    else if (!dd.player) status = "DAILY DOUBLE!";
+    else if (dd.stage === "pick") status = mineDD ? "It's your Daily Double! Tell your teacher your wager." : "DAILY DOUBLE! " + nameOf(dd.player) + " is playing.";
+    else status = mineDD ? "Your Daily Double — answer out loud!" : nameOf(dd.player) + " is playing for " + dd.wager;
+  }
   else if (L.winner) { status = L.winner === k ? "Correct! +" + L.clue.value : nameOf(L.winner) + " got it"; mode = L.winner === k ? "win" : "idle"; }
   else if (L.locked[k]) status = "Locked out for this clue";
   else if (first && first === k) { status = "You're first — answer now!"; mode = "win"; }
@@ -1042,7 +1143,7 @@ function viewPlayer() {
   else status = "Get ready…";
   root.append(h("div", { class: "status", role: "status", "aria-live": "polite" }, status));
   if (L && L.phase === "clue" && L.clue) {
-    root.append(h("div", { class: "pclue" }, h("span", { class: "meta" }, L.clue.cat + " · " + L.clue.value), L.clue.text));
+    root.append(h("div", { class: "pclue" }, h("span", { class: "meta" }, L.clue.cat + " · " + (L.clue.dd ? "DAILY DOUBLE" : L.clue.value)), L.clue.text || "Daily Double!"));
     if (L.answer != null) root.append(h("div", { class: "pclue", style: "background:var(--card);color:var(--fg);border:2px solid var(--gold)" }, h("span", { class: "meta", style: "color:var(--muted)" }, "Answer"), L.answer));
   }
   const can = canBuzz();
@@ -1062,7 +1163,7 @@ document.addEventListener("keydown", (e) => {
   if (tag === "INPUT" || tag === "TEXTAREA") return;
   if (S.role === "player" && S.joined && e.code === "Space") { e.preventDefault(); buzz(); }
   if (S.role === "host" && S.view === "game" && S.live && S.live.phase === "clue") {
-    if (e.code === "Space") { e.preventDefault(); if (S.live.answer == null && !S.live.open && !S.live.winner) openBuzzers(); }
+    if (e.code === "Space") { e.preventDefault(); if (!(S.live.clue && S.live.clue.dd) && S.live.answer == null && !S.live.open && !S.live.winner) openBuzzers(); }
     if (e.key === "Escape") { e.preventDefault(); backToBoard(); }
   }
 });
