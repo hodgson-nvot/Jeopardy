@@ -1,0 +1,191 @@
+{
+ "format": "classroom-jeopardy-boards",
+ "version": 1,
+ "boards": [
+  {
+   "title": "Hodgson Jeopardy 2026: Holiday Edition (Hard)",
+   "cats": [
+    {
+     "name": "Engineering 101",
+     "clues": [
+      {
+       "v": 100,
+       "q": "Output force divided by input force tells you this about a machine",
+       "a": "Mechanical advantage"
+      },
+      {
+       "v": 200,
+       "q": "This law says voltage equals current times resistance (V = IR)",
+       "a": "Ohm's law"
+      },
+      {
+       "v": 300,
+       "q": "A beam supported at only one end, like a diving board or a balcony",
+       "a": "Cantilever"
+      },
+      {
+       "v": 400,
+       "q": "When you wind up a mousetrap car, the spring stores this kind of energy before it turns into motion",
+       "a": "Potential energy (elastic potential energy)"
+      },
+      {
+       "v": 500,
+       "q": "Engineers design a part to hold more than it ever should need to. The ratio of how much it can hold to how much it's expected to hold is called this",
+       "a": "Factor of safety"
+      }
+     ]
+    },
+    {
+     "name": "Technology",
+     "clues": [
+      {
+       "v": 100,
+       "q": "The \"G\" in GPU stands for this word",
+       "a": "Graphics"
+      },
+      {
+       "v": 200,
+       "q": "In binary measurement, 1,024 megabytes make one of these",
+       "a": "Gigabyte"
+      },
+      {
+       "v": 300,
+       "q": "Web colors like #FF0000 are written in this base-16 number system",
+       "a": "Hexadecimal"
+      },
+      {
+       "v": 400,
+       "q": "Alan Turing helped crack this German code machine during World War II",
+       "a": "Enigma"
+      },
+      {
+       "v": 500,
+       "q": "This 1965 prediction says the number of transistors on a chip doubles about every two years",
+       "a": "Moore's law"
+      }
+     ]
+    },
+    {
+     "name": "What's the Song?",
+     "clues": [
+      {
+       "v": 100,
+       "q": "Ariana Grande's 2014 holiday single that asks Santa a question in its title",
+       "a": "Santa Tell Me"
+      },
+      {
+       "v": 200,
+       "q": "According to Guinness World Records, this Bing Crosby song is the best-selling single of all time",
+       "a": "White Christmas"
+      },
+      {
+       "v": 300,
+       "q": "This classic was first published in 1857 under the title \"The One Horse Open Sleigh\"",
+       "a": "Jingle Bells"
+      },
+      {
+       "v": 400,
+       "q": "In the 1964 Rudolph TV special, Burl Ives's snowman narrator sings this cheerful song",
+       "a": "A Holly Jolly Christmas"
+      },
+      {
+       "v": 500,
+       "q": "Gene Autry, who first recorded \"Rudolph,\" co-wrote this 1947 song inspired by a Christmas parade",
+       "a": "Here Comes Santa Claus"
+      }
+     ]
+    },
+    {
+     "name": "Movies",
+     "clues": [
+      {
+       "v": 100,
+       "q": "Clark Griswold covers his house in 25,000 twinkle lights in this 1989 movie",
+       "a": "National Lampoon's Christmas Vacation"
+      },
+      {
+       "v": 200,
+       "q": "In \"A Christmas Story,\" Ralphie keeps being warned he'll shoot his eye out with this gift",
+       "a": "A Red Ryder BB gun"
+      },
+      {
+       "v": 300,
+       "q": "In \"Elf,\" Buddy's father Walter works for this kind of company",
+       "a": "A children's book publisher"
+      },
+      {
+       "v": 400,
+       "q": "The Grinch's loyal dog, who gets dressed up as a reindeer to pull his sleigh",
+       "a": "Max"
+      },
+      {
+       "v": 500,
+       "q": "The year \"Home Alone\" first came out in theaters",
+       "a": "1990"
+      }
+     ]
+    },
+    {
+     "name": "TV Shows",
+     "clues": [
+      {
+       "v": 100,
+       "q": "This animated family lives at 742 Evergreen Terrace",
+       "a": "The Simpsons"
+      },
+      {
+       "v": 200,
+       "q": "The paper company where the characters on \"The Office\" work",
+       "a": "Dunder Mifflin"
+      },
+      {
+       "v": 300,
+       "q": "Squidward's job at the Krusty Krab",
+       "a": "Cashier"
+      },
+      {
+       "v": 400,
+       "q": "The Indiana town where \"Stranger Things\" takes place",
+       "a": "Hawkins"
+      },
+      {
+       "v": 500,
+       "q": "In the Netflix show \"Wednesday,\" Wednesday Addams plays this string instrument",
+       "a": "Cello"
+      }
+     ]
+    },
+    {
+     "name": "Hodge Podge",
+     "clues": [
+      {
+       "v": 100,
+       "q": "Linus explains the meaning of Christmas in this 1965 TV special",
+       "a": "A Charlie Brown Christmas"
+      },
+      {
+       "v": 200,
+       "q": "The Christmas tree tradition is usually traced back to this country",
+       "a": "Germany"
+      },
+      {
+       "v": 300,
+       "q": "Kwanzaa is celebrated for this many days",
+       "a": "7"
+      },
+      {
+       "v": 400,
+       "q": "In \"The Twelve Days of Christmas,\" this many lords are a-leaping",
+       "a": "10"
+      },
+      {
+       "v": 500,
+       "q": "Add up every gift given over all twelve days of \"The Twelve Days of Christmas\" and you get this total",
+       "a": "364"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
